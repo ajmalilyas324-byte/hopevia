@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import AdminNav from "@/components/AdminNav";
 import { STATUS_LABELS, api, fetchMe } from "@/lib/client/api";
-import { formatUSD } from "@/lib/progress";
+import { formatUSD, supporterLabel } from "@/lib/progress";
 
 interface Reports {
   totals: {
@@ -102,7 +102,7 @@ export default function AdminReportsPage() {
               <p className="mt-2 text-sm text-muted">
                 {c.campaigns} campaign{c.campaigns === 1 ? "" : "s"} ({c.live} live,{" "}
                 {c.funded} funded) · {c.contributions} contributions ·{" "}
-                {c.supporters} supporters · goals total {formatUSD(c.goalTotal)}
+                {supporterLabel(c.supporters)} · goals total {formatUSD(c.goalTotal)}
               </p>
             </article>
           ))}

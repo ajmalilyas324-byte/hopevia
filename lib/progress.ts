@@ -26,6 +26,9 @@ export function withProgress(
         : campaign.status;
   return { ...campaign, status, raised, supporters, percent, daysLeft };
 }
+/** "1 supporter" / "2 supporters" — never "1 supporters" (Live Verify Note 1). */
+export const supporterLabel = (n: number) =>
+  `${n.toLocaleString("en-US")} supporter${n === 1 ? "" : "s"}`;
 export const formatUSD = (n: number) =>
   new Intl.NumberFormat("en-US", {
     style: "currency", currency: "USD", maximumFractionDigits: 0,

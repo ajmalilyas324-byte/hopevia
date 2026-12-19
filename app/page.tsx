@@ -3,7 +3,7 @@ import CampaignCard from "@/components/CampaignCard";
 import ConfigNotice from "@/components/ConfigNotice";
 import { getMode } from "@/lib/config";
 import { getRepository } from "@/lib/data/repository";
-import { formatUSD } from "@/lib/progress";
+import { formatUSD, supporterLabel } from "@/lib/progress";
 
 // Speed: serve a ready copy, refreshed at most every 30 seconds.
 export const revalidate = 30;
@@ -68,11 +68,11 @@ export default async function HomePage({
           Discover all campaigns
         </Link>
         <p className="mt-8 text-lg font-bold text-navy">
-          {stats.supporters.toLocaleString("en-US")} supporters
+          {supporterLabel(stats.supporters)}
           <span className="mx-2 text-muted">•</span>
           {formatUSD(stats.raised)} raised
           <span className="mx-2 text-muted">•</span>
-          {stats.campaignsFunded.toLocaleString("en-US")} campaigns funded
+          {stats.campaignsFunded.toLocaleString("en-US")} campaign{stats.campaignsFunded === 1 ? "" : "s"} funded
         </p>
         <p className="mt-2 text-sm text-muted">
           {stats.isSampleData ? "Sample demo data — " : ""}

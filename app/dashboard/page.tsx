@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import StatusBadge from "@/components/StatusBadge";
 import { api, fetchMe } from "@/lib/client/api";
-import { formatUSD } from "@/lib/progress";
+import { formatUSD, supporterLabel } from "@/lib/progress";
 import type { CampaignWithProgress } from "@/lib/types";
 
 interface DashboardData {
@@ -177,7 +177,7 @@ export default function CreatorDashboardPage() {
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
                   <span>
                     <span className="font-bold text-ink">{formatUSD(c.raised)}</span>
-                    {" "}of {formatUSD(c.goalAmount)} · {c.percent}% · {c.supporters} supporters
+                    {" "}of {formatUSD(c.goalAmount)} · {c.percent}% · {supporterLabel(c.supporters)}
                     {c.status === "live" || c.status === "funded"
                       ? ` · ${c.daysLeft} days left` : ""}
                   </span>

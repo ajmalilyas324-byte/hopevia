@@ -107,7 +107,9 @@ async function supabaseProfile(userId: string, email: string, token: string): Pr
       `/rest/v1/profiles?select=*&id=eq.${userId}`, { method: "GET" }, token);
     const row = Array.isArray(body) ? (body[0] as Row | undefined) : undefined;
     if (row) return {
-      id: str(row.id), name: str(row.name) || email.split("@")[0], email,
+      // Never fall back to the email prefix: this name becomes public
+      // (supporter/creator lists) — Live Verify Minor 1, 19 Dec 2026.
+      id: str(row.id), name: str(row.name).trim() || "Hopevia member", email,
       role: row.role === "admin" ? "admin" : "user",
       isVerified: row.is_verified === true,
       verifiedAt: typeof row.verified_at === "string" ? row.verified_at : null,
@@ -1120,8 +1122,14 @@ export async function contribute(
     fail(400, "Support message is too long (max 280 characters).");
   if (!input.isAnonymous && input.supporterName.trim().length > 80)
     fail(400, "Supporter name is too long (max 80 characters).");
+  // Public name: chosen name, else profile name — but never the email
+  // prefix or the generic profile fallback (Live Verify Minor 1).
+  const actorPublicName =
+    actor.name.trim() && actor.name.trim() !== "Hopevia member" &&
+    actor.name.trim().toLowerCase() !== actor.email.split("@")[0].toLowerCase()
+      ? actor.name.trim() : "Supporter";
   const supporterName = input.isAnonymous ? "Anonymous"
-    : (input.supporterName.trim() || actor.name);
+    : (input.supporterName.trim() || actorPublicName);
   const message = (input.message ?? "").trim() || null;
   let intent;
   try {

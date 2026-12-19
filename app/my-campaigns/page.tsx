@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import StatusBadge from "@/components/StatusBadge";
 import { api, fetchMe, notifyAuthChanged, STATUS_LABELS, type Mode } from "@/lib/client/api";
-import { formatUSD } from "@/lib/progress";
+import { formatUSD, supporterLabel } from "@/lib/progress";
 import type {
   CampaignStatusHistory, CampaignWithProgress, Profile,
 } from "@/lib/types";
@@ -141,7 +141,7 @@ function MyCampaignsInner() {
               </div>
               <p className="mt-2 text-sm text-muted">
                 <strong className="text-ink">{formatUSD(c.raised)}</strong> raised of{" "}
-                {formatUSD(c.goalAmount)} goal · {c.percent}% · {c.supporters} supporters
+                {formatUSD(c.goalAmount)} goal · {c.percent}% · {supporterLabel(c.supporters)}
               </p>
 
               {c.status === "rejected" && c.rejectionReason && (

@@ -448,6 +448,8 @@ create trigger guard_campaign_insert
   before insert on public.campaigns
   for each row execute function public.guard_campaign_insert();
 
+-- WARNING (Live Verify Note 2): this view runs as owner and anon can
+-- read it, so ANY column added here becomes public. Add masked fields only.
 -- Public supporter/totals view: completed only, anonymous user_id masked
 -- (supporter_key keeps anonymous supporters distinct for counting
 -- without identifying them). Runs as the view owner, so it can read the

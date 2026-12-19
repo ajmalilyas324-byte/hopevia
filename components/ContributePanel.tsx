@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api, fetchMe } from "@/lib/client/api";
-import { formatUSD } from "@/lib/progress";
+import { formatUSD, supporterLabel } from "@/lib/progress";
 import type { CampaignWithProgress, Profile } from "@/lib/types";
 
 const QUICK = [10, 25, 50, 100];
@@ -80,7 +80,7 @@ export default function ContributePanel({ campaign }: { campaign: CampaignWithPr
         <div className="h-full rounded-full bg-teal-brand" style={{ width: `${Math.min(100, percent)}%` }} />
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <span className="font-semibold">{supporters} supporters</span>
+        <span className="font-semibold">{supporterLabel(supporters)}</span>
         <span className="font-semibold text-amber-600">
           {status === "funded" ? "Goal reached" : `${campaign.daysLeft} days left`}
         </span>
