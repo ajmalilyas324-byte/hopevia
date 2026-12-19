@@ -1,5 +1,6 @@
 import { CATEGORIES, categoryBySlug } from "../categories";
 import { CONFIG_ERROR, getMode, type Mode } from "../config";
+import { adminDisplayName } from "../display-name";
 import { paymentProvider } from "../payments/demo-provider";
 import { withProgress } from "../progress";
 import type {
@@ -1513,12 +1514,12 @@ export async function adminUserAction(
       guardSelfAndLastAdmin("deactivate");
       if (!t.isActive) fail(400, "This account is already deactivated.");
       patch = { isActive: false };
-      message = `${t.name} has been deactivated and can no longer sign in.`;
+      message = `${adminDisplayName(t.name, t.email)} has been deactivated and can no longer sign in.`;
       break;
     case "reactivate":
       if (t.isActive) fail(400, "This account is already active.");
       patch = { isActive: true };
-      message = `${t.name} has been reactivated and can sign in again.`;
+      message = `${adminDisplayName(t.name, t.email)} has been reactivated and can sign in again.`;
       notice = ["account_reactivated", "Your account is active again",
         "An admin reactivated your Hopevia account. Welcome back!"];
       break;
@@ -1527,7 +1528,7 @@ export async function adminUserAction(
       if (!t.isActive)
         fail(400, "Reactivate this account before promoting it to admin.");
       patch = { role: "admin" };
-      message = `${t.name} is now an admin.`;
+      message = `${adminDisplayName(t.name, t.email)} is now an admin.`;
       notice = ["role_changed", "You are now an admin",
         "An admin promoted your account. You can open the Admin pages now."];
       break;
@@ -1535,7 +1536,7 @@ export async function adminUserAction(
       guardSelfAndLastAdmin("demote");
       if (t.role !== "admin") fail(400, "This user is not an admin.");
       patch = { role: "user" };
-      message = `${t.name} is now a regular user.`;
+      message = `${adminDisplayName(t.name, t.email)} is now a regular user.`;
       notice = ["role_changed", "Your admin role was removed",
         "An admin changed your account back to a regular user account."];
       break;
@@ -1544,7 +1545,7 @@ export async function adminUserAction(
         fail(400, "Reactivate this account before changing its verified label.");
       if (t.isVerified) fail(400, "This creator is already verified.");
       patch = { isVerified: true, verifiedAt: nowIso() };
-      message = `${t.name} is now a verified creator.`;
+      message = `${adminDisplayName(t.name, t.email)} is now a verified creator.`;
       notice = ["creator_verified", "You are a verified creator ✓",
         "An admin verified your creator account. The verified label now shows on your campaigns."];
       break;
@@ -1553,7 +1554,7 @@ export async function adminUserAction(
         fail(400, "Reactivate this account before changing its verified label.");
       if (!t.isVerified) fail(400, "This creator is not verified.");
       patch = { isVerified: false, verifiedAt: null };
-      message = `Verified label removed from ${t.name}.`;
+      message = `Verified label removed from ${adminDisplayName(t.name, t.email)}.`;
       notice = ["creator_unverified", "Verified label removed",
         "An admin removed the verified label from your creator account."];
       break;

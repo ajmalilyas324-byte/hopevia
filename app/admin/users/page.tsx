@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import AdminNav from "@/components/AdminNav";
 import { api, fetchMe } from "@/lib/client/api";
+import { adminDisplayName } from "@/lib/display-name";
 import { formatUSD } from "@/lib/progress";
 import type { Profile } from "@/lib/types";
 
@@ -14,9 +15,9 @@ interface UsersResponse { items: AdminUser[]; total: number; mode: string; }
 
 type Action = "deactivate" | "reactivate" | "promote" | "demote" | "verify" | "unverify";
 const CONFIRM: Partial<Record<Action, (u: AdminUser) => string>> = {
-  deactivate: (u) => `Deactivate ${u.name}? They will be signed out and cannot sign in until reactivated.`,
-  demote: (u) => `Remove admin role from ${u.name}?`,
-  promote: (u) => `Make ${u.name} an admin? Admins can approve campaigns and manage users.`,
+  deactivate: (u) => `Deactivate ${adminDisplayName(u.name, u.email)}? They will be signed out and cannot sign in until reactivated.`,
+  demote: (u) => `Remove admin role from ${adminDisplayName(u.name, u.email)}?`,
+  promote: (u) => `Make ${adminDisplayName(u.name, u.email)} an admin? Admins can approve campaigns and manage users.`,
 };
 
 export default function AdminUsersPage() {
@@ -153,7 +154,7 @@ export default function AdminUsersPage() {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h2 className="break-words text-lg font-bold text-navy">
-                      {u.name && u.name!=="Hopevia member" ? u.name : u.email.split("@")[0]}
+                      {adminDisplayName(u.name, u.email)}
                       {isSelf && <span className="text-muted"> (you)</span>}
                     </h2>
                     <p className="break-all text-sm text-muted">

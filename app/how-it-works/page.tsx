@@ -2,7 +2,7 @@ import Link from "next/link";
 const steps = [
   { title: "1. Create a campaign", body: "Tell your story, set a goal in USD and an end date, and add a photo. Save it as a draft or submit it for review." },
   { title: "2. Admin review", body: "An admin checks every campaign before it goes live. Approved campaigns are published; rejected ones come back with a clear reason so you can fix and resubmit." },
-  { title: "3. Supporters contribute", body: "Anyone can contribute in a few taps and watch progress update instantly: amount raised, percentage, supporters and days left. In this demo, contributions are simulated — no real money moves." },
+  { title: "3. Supporters contribute", body: "Anyone can contribute in a few taps and watch progress update within moments: amount raised, percentage, supporters and days left. In this demo, contributions are simulated — no real money moves." },
   { title: "4. Keep what you raise", body: "Hopevia follows the keep-what-you-raise model: even a half-funded goal still helps. When the end date passes, the campaign closes; campaigns that reach their goal are marked Funded." },
 ];
 export default function HowItWorksPage() {
@@ -22,7 +22,7 @@ export default function HowItWorksPage() {
       </div>
       <p className="mt-8 rounded-2xl bg-teal-50 px-6 py-5 font-medium text-teal-dark">
         Demo note: this internship build records contributions in the database and updates
-        progress instantly, but no real money moves and no card details are ever collected.
+        progress within moments, but no real money moves and no card details are ever collected.
         A production version would connect a regulated payment provider such as Stripe.
       </p>
       <Link href="/discover" className="mt-8 inline-block rounded-full bg-teal-brand px-8 py-3.5 font-bold text-white hover:bg-teal-dark">

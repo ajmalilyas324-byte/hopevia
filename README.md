@@ -11,7 +11,7 @@ Development Internship, Task 01. Final deadline: **20 January 2027**.
 
 > **Demo contribution — no real money.** Contributions in this build are
 > simulated: they are recorded in the database and progress updates
-> instantly, but no real money moves and no card details are ever
+> within moments, but no real money moves and no card details are ever
 > collected. See "Payments" below for the future real-payment path.
 
 ## Features
