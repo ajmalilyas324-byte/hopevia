@@ -153,7 +153,7 @@ export default function AdminUsersPage() {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h2 className="break-words text-lg font-bold text-navy">
-                      {u.name || "Unnamed user"}
+                      {u.name || u.email.split("@")[0] || "Unnamed user"}
                       {isSelf && <span className="text-muted"> (you)</span>}
                     </h2>
                     <p className="break-all text-sm text-muted">
