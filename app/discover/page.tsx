@@ -5,8 +5,8 @@ import { getMode } from "@/lib/config";
 import { getRepository } from "@/lib/data/repository";
 import type { CampaignSort } from "@/lib/types";
 
-// Always fresh: newly approved campaigns and contributions show at once.
-export const dynamic = "force-dynamic";
+// Speed: serve a ready copy, refreshed at most every 30 seconds.
+export const revalidate = 30;
 
 const SORTS: Array<{ value: CampaignSort; label: string }> = [
   { value: "newest", label: "Newest" },
