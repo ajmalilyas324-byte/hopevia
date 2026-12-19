@@ -1,0 +1,23 @@
+import Link from "next/link";
+
+/** Admin section tabs: Approvals / Users / Reports (Week 4). */
+export default function AdminNav({ active }: { active: "approvals" | "users" | "reports" }) {
+  const tabs = [
+    { key: "approvals", href: "/admin", label: "Approvals" },
+    { key: "users", href: "/admin/users", label: "Users" },
+    { key: "reports", href: "/admin/reports", label: "Reports" },
+  ] as const;
+  return (
+    <nav className="mt-5 flex flex-wrap gap-2" aria-label="Admin sections">
+      {tabs.map((tab) => (
+        <Link key={tab.key} href={tab.href} aria-current={active === tab.key ? "page" : undefined}
+          className={`rounded-full px-5 py-2.5 text-sm font-bold ${
+            active === tab.key
+              ? "bg-navy text-white"
+              : "border-2 border-line bg-white text-navy"}`}>
+          {tab.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}

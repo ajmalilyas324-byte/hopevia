@@ -1,0 +1,180 @@
+"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import { api, fetchMe, notifyAuthChanged } from "@/lib/client/api";
+import type { Profile } from "@/lib/types";
+
+export default function SettingsPage() {
+  const router = useRouter();
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [mode, setMode] = useState("unconfigured");
+  const [name, setName] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState("");
+
+  const load = useCallback(async () => {
+    const me = await fetchMe();
+    if (!me.profile) { router.replace("/login?next=/settings"); return; }
+    setProfile(me.profile);
+    setMode(me.mode);
+    setName(me.profile.name);
+  }, [router]);
+
+  useEffect(() => {
+    load().catch((e) => setError(e instanceof Error ? e.message : "Could not load."));
+  }, [load]);
+
+  async function saveName(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy("name"); setError(""); setNotice("");
+    try {
+      const res = await api<{ profile: Profile; message: string }>("/api/settings", {
+        method: "PATCH", body: JSON.stringify({ name }),
+      });
+      setProfile(res.profile);
+      setNotice(res.message);
+      notifyAuthChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong.");
+    } finally { setBusy(""); }
+  }
+
+  async function savePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy("password"); setError(""); setNotice("");
+    try {
+      const res = await api<{ message: string }>("/api/settings/password", {
+        method: "POST",
+        body: JSON.stringify({ currentPassword, newPassword, confirmPassword }),
+      });
+      setNotice(res.message);
+      setCurrentPassword(""); setNewPassword(""); setConfirmPassword("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong.");
+    } finally { setBusy(""); }
+  }
+
+  if (error && !profile)
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-16 text-center">
+        <h1 className="text-3xl font-bold text-navy">Settings</h1>
+        <p role="alert" className="mt-5 rounded-2xl bg-red-50 px-6 py-8 font-medium text-red-700">{error}</p>
+        <Link href="/login?next=/settings" className="mt-5 inline-block font-bold text-teal-dark">
+          Sign in →
+        </Link>
+      </div>
+    );
+  if (!profile)
+    return <p className="px-4 py-16 text-center text-muted">Loading settings…</p>;
+
+  const inputCls =
+    "mt-1.5 w-full rounded-xl border border-line bg-page px-4 py-3 outline-none focus:border-teal-brand";
+
+  return (
+    <div className="mx-auto max-w-2xl px-4 py-8">
+      <h1 className="text-3xl font-bold text-navy">Settings</h1>
+      <p className="mt-2 text-muted">
+        Your profile and password. Role and verified status are managed by
+        an admin.
+      </p>
+      {mode === "demo" && (
+        <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
+          Demo mode: this is a local demo account. Name and password changes
+          work here, but demo data resets when the server restarts.
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="mt-5 rounded-xl bg-teal-50 px-4 py-3 font-medium text-teal-dark">{notice}</p>
+      )}
+      {error && (
+        <p role="alert" className="mt-5 rounded-xl bg-red-50 px-4 py-3 font-medium text-red-700">{error}</p>
+      )}
+
+      <section className="mt-6 rounded-2xl border border-line bg-white p-5 shadow-sm sm:p-6"
+        aria-label="Profile">
+        <h2 className="text-xl font-bold text-navy">Profile</h2>
+        <dl className="mt-3 space-y-1 text-sm text-muted">
+          <div className="flex flex-wrap gap-2">
+            <dt className="font-bold text-navy">Email</dt>
+            <dd className="break-all">{profile.email}</dd>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <dt className="font-bold text-navy">Role</dt>
+            <dd>{profile.role === "admin" ? "Admin" : "User"}</dd>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <dt className="font-bold text-navy">Creator</dt>
+            <dd>{profile.isVerified ? "✓ Verified creator" : "Not verified yet"}</dd>
+          </div>
+        </dl>
+        <form onSubmit={saveName} className="mt-5">
+          <label className="block text-sm font-bold text-navy" htmlFor="settings-name">
+            Display name
+          </label>
+          <input id="settings-name" value={name} maxLength={80}
+            onChange={(e) => setName(e.target.value)} className={inputCls}
+            autoComplete="name" />
+          <p className="mt-1.5 text-sm text-muted">
+            Shown on your campaigns and contributions.
+          </p>
+          <button type="submit" disabled={busy === "name" || name.trim() === profile.name}
+            className="mt-4 rounded-full bg-teal-brand px-6 py-3 font-bold text-white hover:bg-teal-dark disabled:opacity-60">
+            Save name
+          </button>
+        </form>
+      </section>
+
+      <section className="mt-6 rounded-2xl border border-line bg-white p-5 shadow-sm sm:p-6"
+        aria-label="Password">
+        <h2 className="text-xl font-bold text-navy">Change password</h2>
+        <p className="mt-1 text-sm text-muted">
+          {mode === "demo"
+            ? "Demo account password — changed in the local demo store only."
+            : "Your password is stored by Supabase Auth (bcrypt). Enter your current password to confirm."}
+        </p>
+        <form onSubmit={savePassword} className="mt-4 space-y-4">
+          <div>
+            <label className="block text-sm font-bold text-navy" htmlFor="current-password">
+              Current password
+            </label>
+            <input id="current-password" type="password" value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)} className={inputCls}
+              autoComplete="current-password" />
+          </div>
+          <div>
+            <label className="block text-sm font-bold text-navy" htmlFor="new-password">
+              New password (at least 8 characters)
+            </label>
+            <input id="new-password" type="password" value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)} className={inputCls}
+              autoComplete="new-password" />
+          </div>
+          <div>
+            <label className="block text-sm font-bold text-navy" htmlFor="confirm-password">
+              Confirm new password
+            </label>
+            <input id="confirm-password" type="password" value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)} className={inputCls}
+              autoComplete="new-password" />
+          </div>
+          <button type="submit" disabled={busy === "password"}
+            className="rounded-full bg-teal-brand px-6 py-3 font-bold text-white hover:bg-teal-dark disabled:opacity-60">
+            Change password
+          </button>
+        </form>
+      </section>
+
+      <p className="mt-6 flex flex-wrap gap-4 text-sm font-bold text-teal-dark">
+        <Link href="/dashboard">Dashboard</Link>
+        <Link href="/my-campaigns">My campaigns</Link>
+        <Link href="/my-contributions">My Contributions</Link>
+        {profile.role === "admin" && <Link href="/admin">Admin</Link>}
+      </p>
+    </div>
+  );
+}

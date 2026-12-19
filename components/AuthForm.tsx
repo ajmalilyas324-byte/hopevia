@@ -1,0 +1,130 @@
+"use client";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { api, fetchMe, notifyAuthChanged, type Mode } from "@/lib/client/api";
+import type { Profile } from "@/lib/types";
+
+const inputCls =
+  "mt-1.5 w-full rounded-xl border border-line bg-page px-4 py-3 outline-none focus:border-teal-brand";
+
+function AuthFormInner({ kind }: { kind: "login" | "signup" }) {
+  const router = useRouter();
+  const params = useSearchParams();
+  const nextRaw = params.get("next") ?? "";
+  const next = nextRaw.startsWith("/") && !nextRaw.startsWith("//") ? nextRaw : "/my-campaigns";
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [mode, setMode] = useState<Mode | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  useEffect(() => { fetchMe().then((me) => setMode(me.mode)).catch(() => null); }, []);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(""); setMessage(""); setBusy(true);
+    try {
+      const result = await api<{ profile: Profile | null; message: string }>(
+        kind === "signup" ? "/api/auth/signup" : "/api/auth/login",
+        { method: "POST", body: JSON.stringify({ name, email, password }) });
+      if (!result.profile) { setMessage(result.message); setBusy(false); return; }
+      notifyAuthChanged();
+      router.push(next);
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-md px-4 py-10">
+      <h1 className="text-center text-3xl font-bold text-navy">
+        {kind === "signup" ? "Create your account" : "Welcome back"}
+      </h1>
+      <p className="mt-2 text-center text-muted">
+        One account can both contribute and create campaigns.
+      </p>
+      <form onSubmit={submit}
+        className="mt-7 space-y-4 rounded-2xl border border-line bg-white p-6 shadow-sm">
+        {kind === "signup" && (
+          <div>
+            <label className="block font-bold text-navy" htmlFor="auth-name">Your name</label>
+            <input id="auth-name" className={inputCls} value={name} autoComplete="name"
+              onChange={(e) => setName(e.target.value)} placeholder="e.g. Alex Morgan" required />
+          </div>
+        )}
+        <div>
+          <label className="block font-bold text-navy" htmlFor="auth-email">Email</label>
+          <input id="auth-email" className={inputCls} type="email" value={email}
+            autoComplete="email" onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@example.com" required />
+        </div>
+        <div>
+          <label className="block font-bold text-navy" htmlFor="auth-password">Password</label>
+          <input id="auth-password" className={inputCls} type="password" value={password}
+            autoComplete={kind === "signup" ? "new-password" : "current-password"}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="At least 8 characters" required />
+        </div>
+        {error && (
+          <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{error}</p>
+        )}
+        {message && (
+          <p role="status" className="rounded-xl bg-teal-50 px-4 py-3 text-sm font-medium text-teal-dark">{message}</p>
+        )}
+        <button type="submit" disabled={busy || mode === "unconfigured"}
+          className="w-full rounded-2xl bg-teal-brand py-4 text-lg font-bold text-white hover:bg-teal-dark disabled:opacity-60">
+          {busy ? "Please wait…" : kind === "signup" ? "Create account" : "Sign in"}
+        </button>
+        <p className="text-center text-sm text-muted">
+          {kind === "signup" ? (
+            <>Already have an account?{" "}
+              <Link href={`/login?next=${encodeURIComponent(next)}`} className="font-bold text-teal-dark">Sign in</Link></>
+          ) : (
+            <>New to Hopevia?{" "}
+              <Link href={`/signup?next=${encodeURIComponent(next)}`} className="font-bold text-teal-dark">Create account</Link></>
+          )}
+        </p>
+      </form>
+
+      {mode === "demo" && (
+        <section className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900"
+          aria-label="Demo accounts">
+          <h2 className="font-bold">Demo mode accounts</h2>
+          <p className="mt-1">
+            Supabase is not configured yet, so these local demo accounts are
+            available (demo-only passwords, data resets on server restart):
+          </p>
+          <ul className="mt-2 space-y-1 font-mono text-[13px]">
+            <li>user@hopevia.demo / demo1234</li>
+            <li>admin@hopevia.demo / admin1234</li>
+          </ul>
+          <p className="mt-2">Or create a new demo account above.</p>
+        </section>
+      )}
+      {mode === "unconfigured" && (
+        <section className="mt-5 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-900"
+          aria-label="Not configured">
+          <h2 className="font-bold">Hopevia is not configured yet</h2>
+          <p className="mt-1">
+            Sign-in is disabled until the Supabase env vars are set, or
+            DEMO_MODE=true is set for a deliberate demo deployment. Demo
+            accounts are never enabled automatically.
+          </p>
+        </section>
+      )}
+    </div>
+  );
+}
+
+export default function AuthForm({ kind }: { kind: "login" | "signup" }) {
+  return (
+    <Suspense fallback={<p className="px-4 py-16 text-center text-muted">Loading…</p>}>
+      <AuthFormInner kind={kind} />
+    </Suspense>
+  );
+}
