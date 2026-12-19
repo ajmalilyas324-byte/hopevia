@@ -81,7 +81,7 @@ export default function ContributePanel({ campaign }: { campaign: CampaignWithPr
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold">{supporterLabel(supporters)}</span>
-        <span className="font-semibold text-amber-600">
+        <span className="font-semibold text-amber-700">
           {status === "funded" ? "Goal reached" : `${campaign.daysLeft} days left`}
         </span>
       </div>

@@ -42,5 +42,17 @@ html.dark .bg-teal-50 { background-color: #10332f; }
 html.dark .bg-green-50 { background-color: #14301f; }
 html.dark .text-green-800 { color: #a7e8bd; }
 html.dark .bg-slate-100, html.dark .bg-slate-200 { background-color: #22344a; }
-html.dark input::placeholder, html.dark textarea::placeholder { color: #71869a; }
+html.dark input::placeholder, html.dark textarea::placeholder { color: #8299ad; }
 html.dark .text-slate-600, html.dark .text-slate-700 { color: #c3d2e0; }
+
+/* Contrast fixes (WCAG AA): white text on brand teal was 3.67:1,
+   so filled brand buttons use the darker shade (5.32:1 default). */
+.bg-teal-brand.text-white { background-color: var(--color-teal-dark); }
+html.dark .bg-teal-100 { background-color: #10332f; }
+html.dark .text-teal-800 { color: #7fe3d4; }
+html.dark .bg-amber-100 { background-color: #3a2f16; }
+html.dark .text-amber-800, html.dark .text-amber-900 { color: #f2d492; }
+html.dark .bg-red-100 { background-color: #3a1d22; }
+html.dark .text-amber-600, html.dark .text-amber-700 { color: #f2c14e; }
+html.dark .border-red-200 { border-color: #6e343c; }
+html.dark .border-amber-200 { border-color: #6e5a2e; }

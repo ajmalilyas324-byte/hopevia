@@ -4,7 +4,7 @@ const STYLES: Record<string, string> = {
   draft: "bg-slate-100 text-slate-700",
   pending: "bg-amber-100 text-amber-800",
   live: "bg-teal-100 text-teal-800",
-  funded: "bg-emerald-600 text-white",
+  funded: "bg-emerald-700 text-white",
   closed: "bg-slate-200 text-slate-600",
   rejected: "bg-red-100 text-red-700",
   archived: "bg-slate-800 text-white",
