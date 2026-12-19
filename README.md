@@ -93,6 +93,16 @@ Development Internship, Task 01. Final deadline: **20 January 2027**.
   database trigger in `schema.sql`).
 - **Admin Reports (Week 4):** raised by category (all 6), contributions
   by week (last 8 weeks graph + table), campaigns by status.
+- **Admin Branding:** site name, tagline, logo (upload an image up to
+  200 KB, or an https image URL) and primary colour, editable at
+  `/admin/branding` with a live preview — no code change. Applies to
+  the header, footer, browser-tab title/icon and button colour
+  site-wide (a darker hover shade is derived automatically). Stored
+  in the single-row `site_settings` table (public read; writes only
+  via the admin-checked server API with the service-role key). On an
+  existing database, run just the idempotent `site_settings` block
+  from `supabase/schema.sql` once; until then the site shows the
+  default Hopevia branding. Demo mode keeps branding in memory.
 - **Settings (Week 4):** display-name change; password change with
   current-password check (Supabase Auth path in real mode, clearly
   labelled demo-store path in demo mode).
@@ -188,8 +198,9 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-public-key
    (see `.env.example`): `CRON_SECRET` (a long random value you invent;
    Vercel Cron sends it as a Bearer token) and
    `SUPABASE_SERVICE_ROLE_KEY` (Supabase → Project Settings → API →
-   `service_role` key; lets the Cron persist campaign closures).
-   Without them the Cron route returns 401 / reports clearly, and lazy
+   `service_role` key; lets the Cron persist campaign closures and
+   lets Admin Branding save). Without them the Cron route returns
+   401 / reports clearly, branding saves report clearly, and lazy
    expiry still keeps display and contribution-blocking correct.
 
 Never commit `.env.local` — it is already in `.gitignore`.

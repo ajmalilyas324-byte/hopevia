@@ -711,6 +711,36 @@ $$;
 revoke all on function public.admin_list_users() from public;
 grant execute on function public.admin_list_users() to authenticated;
 
+-- ---------- Site branding (Admin -> Branding) ----------
+-- Single row (id = 1): site name, tagline, logo, primary colour,
+-- editable by an admin from /admin/branding with no code change.
+-- Public SELECT only; there are deliberately NO insert/update/delete
+-- policies, so writes happen only through the server API after an
+-- admin check, using the service-role key. This whole block is
+-- idempotent: on an existing live database, run just this block.
+create table if not exists public.site_settings (
+  id integer primary key check (id = 1),
+  site_name text not null default 'Hopevia'
+    check (char_length(site_name) between 1 and 40),
+  tagline text not null default 'Small help. Big change.'
+    check (char_length(tagline) <= 80),
+  -- https URL (<=500 chars, checked by the API) or an uploaded logo
+  -- stored as a data URL (<=200 KB image, API-checked).
+  logo_url text check (logo_url is null or char_length(logo_url) <= 280000),
+  primary_color text not null default '#009688'
+    check (primary_color ~ '^#[0-9A-Fa-f]{6}$'),
+  updated_at timestamptz not null default now()
+);
+alter table public.site_settings enable row level security;
+drop policy if exists "site settings public read" on public.site_settings;
+create policy "site settings public read" on public.site_settings
+  for select using (true);
+grant select on public.site_settings to anon, authenticated;
+revoke insert, update, delete on public.site_settings from anon, authenticated;
+insert into public.site_settings (id, site_name, tagline, logo_url, primary_color)
+values (1, 'Hopevia', 'Small help. Big change.', null, '#009688')
+on conflict (id) do nothing;
+
 -- ---------- Seed categories ----------
 insert into public.categories (name, slug) values
   ('Education','education'), ('Health','health'), ('Community','community'),

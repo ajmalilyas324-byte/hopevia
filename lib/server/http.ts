@@ -53,11 +53,15 @@ export function jsonClearSession(body: unknown) {
   return res;
 }
 
-export async function readJson(req: Request): Promise<Record<string, unknown>> {
+export async function readJson(
+  req: Request, maxBytes = 65_536,
+): Promise<Record<string, unknown>> {
   // Week 4 hardening: reject oversized bodies before parsing (the
-  // largest legitimate payload is a 10,000-char campaign story).
+  // largest legitimate payload is a 10,000-char campaign story; the
+  // admin branding route passes a larger cap for an uploaded logo
+  // data URL, validated again in lib/server/branding.ts).
   const length = Number(req.headers.get("content-length") ?? 0);
-  if (Number.isFinite(length) && length > 65_536)
+  if (Number.isFinite(length) && length > maxBytes)
     throw new ApiError(413, "Request is too large.");
   // Loop 09 hardening: a JSON body must arrive as application/json.
   // (SameSite=lax already blocks cross-site cookie POSTs; this closes

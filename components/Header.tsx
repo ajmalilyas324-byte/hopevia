@@ -2,9 +2,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import type { SiteBranding } from "@/lib/branding";
 import { api, fetchMe, notifyAuthChanged, type MeResponse } from "@/lib/client/api";
 
-export default function Header() {
+export default function Header({ branding }: { branding: SiteBranding }) {
   const router = useRouter();
   const [me, setMe] = useState<MeResponse | null>(null);
   const refresh = useCallback(() => {
@@ -26,8 +27,21 @@ export default function Header() {
     <header className="sticky top-0 z-40 border-b border-line bg-white">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3">
         <Link href="/" className="flex shrink-0 items-center gap-2.5">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-brand text-xl font-bold text-white">H</span>
-          <span className="text-xl font-bold text-navy">Hopevia</span>
+          {branding.logoUrl ? (
+            // Plain <img>: the logo may be any https URL or an uploaded
+            // data URL chosen by the admin (next/image would need a
+            // remote-host allowlist).
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={branding.logoUrl} alt=""
+              className="h-10 w-10 rounded-xl object-cover" />
+          ) : (
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-brand text-xl font-bold text-white">
+              {branding.siteName.charAt(0).toUpperCase() || "H"}
+            </span>
+          )}
+          <span className="max-w-40 truncate text-xl font-bold text-navy sm:max-w-56">
+            {branding.siteName}
+          </span>
         </Link>
         <nav className="hidden items-center gap-3 whitespace-nowrap text-sm text-muted lg:flex">
           <Link href="/discover" className="hover:text-navy">Discover</Link>
@@ -75,7 +89,7 @@ export default function Header() {
       </div>
       {me?.mode === "unconfigured" && (
         <p className="bg-red-50 px-4 py-1.5 text-center text-xs font-semibold text-red-800">
-          Hopevia is not configured yet — set the Supabase env vars, or
+          {branding.siteName} is not configured yet — set the Supabase env vars, or
           DEMO_MODE=true for a deliberate demo. Demo accounts are off.
         </p>
       )}

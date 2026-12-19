@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { DEFAULT_BRANDING, type SiteBranding } from "../branding";
 import { seedCampaigns, seedContributions, seedUpdates } from "../data/seed";
 import type {
   AppNotification, Campaign, CampaignStatusHistory, CampaignUpdate,
@@ -34,6 +35,8 @@ export interface DemoStore {
   updates: CampaignUpdate[];
   history: CampaignStatusHistory[];
   notifications: AppNotification[];
+  /** Admin Branding settings (demo mode: in-memory, resets on restart). */
+  branding: SiteBranding;
 }
 
 export const hashPassword = (password: string) =>
@@ -177,6 +180,7 @@ function seedStore(): DemoStore {
         body: "Thank you, supporters — the two low shelves are ordered and the rug arrives this week. Book list comes in the next update.",
         createdAt: ago(2), updatedAt: null }],
     history, notifications,
+    branding: { ...DEFAULT_BRANDING },
   };
 }
 
