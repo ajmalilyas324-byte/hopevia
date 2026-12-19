@@ -72,8 +72,8 @@ export default function ContributePanel({ campaign }: { campaign: CampaignWithPr
   }
 
   return (
-    <section className="rounded-2xl border border-line bg-white p-6 shadow-sm" aria-label="Contribute">
-      <p className="text-4xl font-bold text-navy">{formatUSD(raised)}</p>
+    <section className="rounded-2xl border border-line bg-card p-6 shadow-sm" aria-label="Contribute">
+      <p className="text-4xl font-bold text-heading">{formatUSD(raised)}</p>
       <p className="mt-1 text-muted">raised of {formatUSD(campaign.goalAmount)} goal</p>
       <div className="mt-4 h-3 overflow-hidden rounded-full bg-line" role="progressbar"
         aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>

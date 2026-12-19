@@ -38,7 +38,7 @@ export default function EditCampaignPage() {
       <Link href="/my-campaigns" className="text-sm font-semibold text-teal-dark">
         ← Back to My campaigns
       </Link>
-      <h1 className="mt-3 text-3xl font-bold text-navy">Edit campaign</h1>
+      <h1 className="mt-3 text-3xl font-bold text-heading">Edit campaign</h1>
       <p className="mt-2 text-muted">{campaign.title}</p>
       <div className="mt-7"><CampaignForm existing={campaign} /></div>
     </div>

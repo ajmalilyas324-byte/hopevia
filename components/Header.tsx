@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import type { SiteBranding } from "@/lib/branding";
 import { api, fetchMe, notifyAuthChanged, type MeResponse } from "@/lib/client/api";
+import ThemeToggle from "@/components/ThemeToggle";
 
 export default function Header({ branding }: { branding: SiteBranding }) {
   const router = useRouter();
@@ -24,7 +25,7 @@ export default function Header({ branding }: { branding: SiteBranding }) {
   }
   const profile = me?.profile;
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-white">
+    <header className="sticky top-0 z-40 border-b border-line bg-card">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3">
         <Link href="/" className="flex shrink-0 items-center gap-2.5">
           {branding.logoUrl ? (
@@ -39,17 +40,17 @@ export default function Header({ branding }: { branding: SiteBranding }) {
               {branding.siteName.charAt(0).toUpperCase() || "H"}
             </span>
           )}
-          <span className="max-w-40 truncate text-xl font-bold text-navy sm:max-w-56">
+          <span className="max-w-40 truncate text-xl font-bold text-heading sm:max-w-56">
             {branding.siteName}
           </span>
         </Link>
         <nav className="hidden items-center gap-3 whitespace-nowrap text-sm text-muted lg:flex">
-          <Link href="/discover" className="hover:text-navy">Discover</Link>
-          <Link href="/how-it-works" className="hover:text-navy">How it works</Link>
-          {profile && <Link href="/dashboard" className="hover:text-navy">Dashboard</Link>}
-          {profile && <Link href="/my-campaigns" className="hover:text-navy">My campaigns</Link>}
-          {profile && <Link href="/my-contributions" className="hover:text-navy">My Contributions</Link>}
-          {profile && <Link href="/settings" className="hover:text-navy">Settings</Link>}
+          <Link href="/discover" className="hover:text-heading">Discover</Link>
+          <Link href="/how-it-works" className="hover:text-heading">How it works</Link>
+          {profile && <Link href="/dashboard" className="hover:text-heading">Dashboard</Link>}
+          {profile && <Link href="/my-campaigns" className="hover:text-heading">My campaigns</Link>}
+          {profile && <Link href="/my-contributions" className="hover:text-heading">My Contributions</Link>}
+          {profile && <Link href="/settings" className="hover:text-heading">Settings</Link>}
           {profile?.role === "admin" && (
             <Link href="/admin" className="font-semibold text-teal-dark">Admin</Link>
           )}
@@ -70,7 +71,7 @@ export default function Header({ branding }: { branding: SiteBranding }) {
                 className="flex h-10 w-10 items-center justify-center rounded-full border border-line text-lg lg:hidden">
                 <span aria-hidden="true">⚙️</span>
               </Link>
-              <span className="hidden max-w-32 truncate font-semibold text-navy 2xl:block">{profile.name}</span>
+              <span className="hidden max-w-32 truncate font-semibold text-heading 2xl:block">{profile.name}</span>
               <button type="button" onClick={signOut}
                 className="hidden rounded-full border-2 border-teal-brand px-4 py-2 font-semibold text-teal-dark sm:block">
                 Sign out
@@ -81,6 +82,7 @@ export default function Header({ branding }: { branding: SiteBranding }) {
               Sign in
             </Link>
           )}
+          <ThemeToggle />
           <Link href="/create" className="whitespace-nowrap rounded-full bg-teal-brand px-4 py-2.5 font-semibold text-white hover:bg-teal-dark">
             <span className="sm:hidden">Start</span>
             <span className="hidden sm:inline">Start a campaign</span>

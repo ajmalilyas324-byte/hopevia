@@ -43,7 +43,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     "--color-teal-dark": darkerShade(branding.primaryColor),
   } as CSSProperties;
   return (
-    <html lang="en" style={brandVars}>
+    <html lang="en" style={brandVars} suppressHydrationWarning>
+      <head>
+        {/* Appearance before first paint: saved choice, else System. */}
+        <script dangerouslySetInnerHTML={{ __html:
+          "try{var t=localStorage.getItem('hopevia-theme')||'system';" +
+          "if(t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches))" +
+          "document.documentElement.classList.add('dark')}catch(e){}" }} />
+      </head>
       <body className="min-h-screen font-sans antialiased">
         <Header branding={branding} />
         <main className="pb-20 md:pb-0">{children}</main>

@@ -29,7 +29,7 @@ export default async function CampaignDetailPage({
             <CampaignArt categorySlug={campaign.categorySlug}
               categoryName={campaign.categoryName} large />
           </div>
-          <h1 className="mt-6 break-words [overflow-wrap:anywhere] text-3xl font-bold leading-tight text-navy">{campaign.title}</h1>
+          <h1 className="mt-6 break-words [overflow-wrap:anywhere] text-3xl font-bold leading-tight text-heading">{campaign.title}</h1>
           <p className="mt-3 whitespace-pre-line break-words [overflow-wrap:anywhere] text-lg leading-relaxed text-muted">{campaign.story}</p>
         </div>
         <div className="space-y-4 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
@@ -37,8 +37,8 @@ export default async function CampaignDetailPage({
           <ShareButton title={campaign.title} />
         </div>
         <div className="min-w-0 lg:col-start-1">
-          <section className="rounded-2xl border border-line bg-white p-6" aria-label="Recent supporters">
-            <h2 className="text-xl font-bold text-navy">Recent supporters</h2>
+          <section className="rounded-2xl border border-line bg-card p-6" aria-label="Recent supporters">
+            <h2 className="text-xl font-bold text-heading">Recent supporters</h2>
             {recentSupporters.length === 0 ? (
               <p className="mt-3 text-muted">No supporters yet — be the first to help.</p>
             ) : (

@@ -8,7 +8,7 @@ const items = [
 ];
 export default function MobileNav() {
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white md:hidden" aria-label="Mobile">
+    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-card md:hidden" aria-label="Mobile">
       <div className="grid grid-cols-5">
         {items.map((item) => (
           <Link key={item.href} href={item.href}

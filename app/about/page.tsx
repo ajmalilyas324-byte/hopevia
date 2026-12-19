@@ -2,7 +2,7 @@ import Link from "next/link";
 export default function AboutPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-12">
-      <h1 className="text-3xl font-bold text-navy">About Hopevia</h1>
+      <h1 className="text-3xl font-bold text-heading">About Hopevia</h1>
       <p className="mt-4 text-lg leading-relaxed text-muted">
         Hopevia is an international crowdfunding platform where a creator publishes a
         campaign with a clear goal and deadline, supporters contribute in a few taps, and

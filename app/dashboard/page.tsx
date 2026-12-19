@@ -48,7 +48,7 @@ export default function CreatorDashboardPage() {
     <div className="mx-auto max-w-6xl px-4 py-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold text-navy">Creator Dashboard</h1>
+          <h1 className="text-3xl font-bold text-heading">Creator Dashboard</h1>
           <p className="mt-1 text-muted">
             {name ? `${name} · ` : ""}How your campaigns are doing. Demo
             contributions — no real money moves.
@@ -77,8 +77,8 @@ export default function CreatorDashboardPage() {
             { label: "Contributions received", value: String(t.contributions) },
             { label: "Live / funded campaigns", value: `${t.live} / ${t.funded}` },
           ].map((card) => (
-            <div key={card.label} className="rounded-2xl border border-line bg-white p-4 shadow-sm">
-              <p className="text-2xl font-bold text-navy">{card.value}</p>
+            <div key={card.label} className="rounded-2xl border border-line bg-card p-4 shadow-sm">
+              <p className="text-2xl font-bold text-heading">{card.value}</p>
               <p className="mt-1 text-sm text-muted">{card.label}</p>
             </div>
           ))}
@@ -86,9 +86,9 @@ export default function CreatorDashboardPage() {
       )}
 
       <div className="mt-6 grid min-w-0 gap-6 lg:grid-cols-2">
-        <section className="min-w-0 rounded-2xl border border-line bg-white p-5 shadow-sm"
+        <section className="min-w-0 rounded-2xl border border-line bg-card p-5 shadow-sm"
           aria-label="Weekly contributions graph">
-          <h2 className="text-lg font-bold text-navy">Contributions — last 8 weeks</h2>
+          <h2 className="text-lg font-bold text-heading">Contributions — last 8 weeks</h2>
           <p className="mt-1 text-sm text-muted">Completed demo contributions to your campaigns, per week.</p>
           <div className="mt-5 flex h-44 items-end gap-2" role="img"
             aria-label={`Weekly amounts: ${data?.weekly.map((w) => `${w.label} ${formatUSD(w.amount)}`).join(", ")}`}>
@@ -111,9 +111,9 @@ export default function CreatorDashboardPage() {
           )}
         </section>
 
-        <section className="min-w-0 rounded-2xl border border-line bg-white p-5 shadow-sm"
+        <section className="min-w-0 rounded-2xl border border-line bg-card p-5 shadow-sm"
           aria-label="Latest contributions">
-          <h2 className="text-lg font-bold text-navy">Latest contributions</h2>
+          <h2 className="text-lg font-bold text-heading">Latest contributions</h2>
           {data && data.latest.length === 0 ? (
             <p className="mt-3 text-muted">No contributions to your campaigns yet.</p>
           ) : (
@@ -144,17 +144,17 @@ export default function CreatorDashboardPage() {
         </section>
       </div>
 
-      <section className="mt-6 rounded-2xl border border-line bg-white p-5 shadow-sm"
+      <section className="mt-6 rounded-2xl border border-line bg-card p-5 shadow-sm"
         aria-label="My campaigns summary">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-bold text-navy">My campaigns summary</h2>
+          <h2 className="text-lg font-bold text-heading">My campaigns summary</h2>
           <Link href="/my-campaigns" className="font-bold text-teal-dark">
             Manage campaigns →
           </Link>
         </div>
         {data && data.campaigns.length === 0 ? (
           <div className="py-8 text-center">
-            <p className="font-semibold text-navy">You have no campaigns yet</p>
+            <p className="font-semibold text-heading">You have no campaigns yet</p>
             <p className="mt-1 text-muted">Start one and track its progress here.</p>
             <Link href="/create"
               className="mt-4 inline-block rounded-full bg-teal-brand px-6 py-3 font-semibold text-white">
@@ -166,7 +166,7 @@ export default function CreatorDashboardPage() {
             {data?.campaigns.map((c) => (
               <li key={c.id} className="py-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="min-w-0 font-bold text-navy">{c.title}</p>
+                  <p className="min-w-0 font-bold text-heading">{c.title}</p>
                   <StatusBadge status={c.status} />
                 </div>
                 <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-line"

@@ -71,7 +71,7 @@ export default function AdminUsersPage() {
   if (error && !data)
     return (
       <div className="mx-auto max-w-2xl px-4 py-16 text-center">
-        <h1 className="text-3xl font-bold text-navy">Admin users</h1>
+        <h1 className="text-3xl font-bold text-heading">Admin users</h1>
         <p role="alert" className="mt-5 rounded-2xl bg-red-50 px-6 py-8 font-medium text-red-700">{error}</p>
         <Link href="/my-campaigns" className="mt-5 inline-block font-bold text-teal-dark">
           ← Back to My campaigns
@@ -82,11 +82,11 @@ export default function AdminUsersPage() {
     return <p className="px-4 py-16 text-center text-muted">Loading users…</p>;
 
   const activeAdmins = data.items.filter((u) => u.role === "admin" && u.isActive).length;
-  const btn = "rounded-full border-2 border-line px-3.5 py-1.5 text-sm font-bold text-navy disabled:opacity-50";
+  const btn = "rounded-full border-2 border-line px-3.5 py-1.5 text-sm font-bold text-heading disabled:opacity-50";
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
-      <h1 className="text-3xl font-bold text-navy">Admin users</h1>
+      <h1 className="text-3xl font-bold text-heading">Admin users</h1>
       <p className="mt-2 text-muted">
         Deactivate or reactivate accounts, change roles, and verify creators.
         You cannot deactivate or demote yourself, and the last active admin
@@ -96,25 +96,25 @@ export default function AdminUsersPage() {
 
       <form className="mt-6 flex flex-wrap items-end gap-3"
         onSubmit={(e) => { e.preventDefault(); applyFilters(); }}>
-        <label className="min-w-52 flex-1 text-sm font-bold text-navy">
+        <label className="min-w-52 flex-1 text-sm font-bold text-heading">
           Search name or email
           <input value={search} onChange={(e) => setSearch(e.target.value)}
             placeholder="e.g. Lena or lena@example.com"
-            className="mt-1.5 w-full rounded-xl border border-line bg-white px-4 py-2.5 font-normal outline-none focus:border-teal-brand" />
+            className="mt-1.5 w-full rounded-xl border border-line bg-card px-4 py-2.5 font-normal outline-none focus:border-teal-brand" />
         </label>
-        <label className="text-sm font-bold text-navy">
+        <label className="text-sm font-bold text-heading">
           Role
           <select value={role} onChange={(e) => { setRole(e.target.value); applyFilters({ search, role: e.target.value, status }); }}
-            className="mt-1.5 block rounded-xl border border-line bg-white px-3 py-2.5 font-normal outline-none focus:border-teal-brand">
+            className="mt-1.5 block rounded-xl border border-line bg-card px-3 py-2.5 font-normal outline-none focus:border-teal-brand">
             <option value="all">All roles</option>
             <option value="user">User</option>
             <option value="admin">Admin</option>
           </select>
         </label>
-        <label className="text-sm font-bold text-navy">
+        <label className="text-sm font-bold text-heading">
           Status
           <select value={status} onChange={(e) => { setStatus(e.target.value); applyFilters({ search, role, status: e.target.value }); }}
-            className="mt-1.5 block rounded-xl border border-line bg-white px-3 py-2.5 font-normal outline-none focus:border-teal-brand">
+            className="mt-1.5 block rounded-xl border border-line bg-card px-3 py-2.5 font-normal outline-none focus:border-teal-brand">
             <option value="all">All</option>
             <option value="active">Active</option>
             <option value="inactive">Deactivated</option>
@@ -139,7 +139,7 @@ export default function AdminUsersPage() {
       </p>
 
       {data.items.length === 0 ? (
-        <p className="mt-4 rounded-2xl border border-line bg-white px-6 py-10 text-center text-muted">
+        <p className="mt-4 rounded-2xl border border-line bg-card px-6 py-10 text-center text-muted">
           No users match this search. Try a different name, email or filter.
         </p>
       ) : (
@@ -150,10 +150,10 @@ export default function AdminUsersPage() {
             const protect = isSelf || isLastAdmin;
             return (
               <article key={u.id}
-                className="rounded-2xl border border-line bg-white p-5 shadow-sm">
+                className="rounded-2xl border border-line bg-card p-5 shadow-sm">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <h2 className="break-words text-lg font-bold text-navy">
+                    <h2 className="break-words text-lg font-bold text-heading">
                       {adminDisplayName(u.name, u.email)}
                       {isSelf && <span className="text-muted"> (you)</span>}
                     </h2>
@@ -167,7 +167,7 @@ export default function AdminUsersPage() {
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2 text-xs font-bold">
-                    <span className={`rounded-full px-3 py-1 ${u.role === "admin" ? "bg-navy text-white" : "bg-page text-navy"}`}>
+                    <span className={`rounded-full px-3 py-1 ${u.role === "admin" ? "bg-navy text-white" : "bg-page text-heading"}`}>
                       {u.role === "admin" ? "Admin" : "User"}
                     </span>
                     <span className={`rounded-full px-3 py-1 ${u.isActive ? "bg-teal-50 text-teal-dark" : "bg-red-50 text-red-700"}`}>

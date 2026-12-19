@@ -22,14 +22,14 @@ export default async function HomePage({
   return (
     <div className="mx-auto max-w-6xl px-4">
       <section className="py-10 text-center sm:py-14">
-        <h1 className="text-4xl font-bold leading-tight text-navy sm:text-5xl">
+        <h1 className="text-4xl font-bold leading-tight text-heading sm:text-5xl">
           Small help. <span className="text-teal-dark">Big change.</span>
         </h1>
         <p className="mx-auto mt-3 max-w-xl text-lg text-muted">
           Support real campaigns for education, health and community.
         </p>
         <form action="/discover" method="get"
-          className="mx-auto mt-7 flex max-w-xl items-center gap-2 rounded-full border border-line bg-white p-1.5 shadow-sm">
+          className="mx-auto mt-7 flex max-w-xl items-center gap-2 rounded-full border border-line bg-card p-1.5 shadow-sm">
           <input name="q" type="search" placeholder="Search campaigns…"
             aria-label="Search campaigns"
             className="min-w-0 flex-1 bg-transparent px-4 py-2.5 outline-none" />
@@ -40,12 +40,12 @@ export default async function HomePage({
         </form>
         <div className="mt-6 flex flex-wrap justify-center gap-2" id="categories">
           <Link href="/"
-            className={`rounded-full px-5 py-2.5 font-semibold ${!category ? "bg-navy text-white" : "border border-line bg-white text-muted"}`}>
+            className={`rounded-full px-5 py-2.5 font-semibold ${!category ? "bg-navy text-white" : "border border-line bg-card text-muted"}`}>
             All
           </Link>
           {categories.slice(0, 4).map((c) => (
             <Link key={c.id} href={`/?category=${c.slug}`}
-              className={`rounded-full px-5 py-2.5 font-semibold ${category === c.slug ? "bg-navy text-white" : "border border-line bg-white text-muted"}`}>
+              className={`rounded-full px-5 py-2.5 font-semibold ${category === c.slug ? "bg-navy text-white" : "border border-line bg-card text-muted"}`}>
               {c.name}
             </Link>
           ))}
@@ -53,7 +53,7 @@ export default async function HomePage({
       </section>
 
       {page.items.length === 0 ? (
-        <p className="rounded-2xl border border-line bg-white px-6 py-12 text-center text-muted">
+        <p className="rounded-2xl border border-line bg-card px-6 py-12 text-center text-muted">
           No campaigns yet in this category. <Link href="/" className="font-semibold text-teal-dark">See all campaigns</Link>
         </p>
       ) : (
@@ -67,7 +67,7 @@ export default async function HomePage({
           className="inline-block rounded-full bg-teal-brand px-8 py-3.5 font-bold text-white hover:bg-teal-dark">
           Discover all campaigns
         </Link>
-        <p className="mt-8 text-lg font-bold text-navy">
+        <p className="mt-8 text-lg font-bold text-heading">
           {supporterLabel(stats.supporters)}
           <span className="mx-2 text-muted">•</span>
           {formatUSD(stats.raised)} raised

@@ -7,10 +7,10 @@ export default function CampaignCard({ campaign }: { campaign: CampaignWithProgr
   const barWidth = Math.min(100, campaign.percent);
   return (
     <Link href={`/campaigns/${campaign.slug}`}
-      className="block overflow-hidden rounded-2xl border border-line bg-white shadow-sm transition hover:shadow-md">
+      className="block overflow-hidden rounded-2xl border border-line bg-card shadow-sm transition hover:shadow-md">
       <CampaignArt categorySlug={campaign.categorySlug} categoryName={campaign.categoryName} />
       <div className="p-5">
-        <h3 className="min-h-14 break-words [overflow-wrap:anywhere] text-lg font-bold leading-snug text-navy">{campaign.title}</h3>
+        <h3 className="min-h-14 break-words [overflow-wrap:anywhere] text-lg font-bold leading-snug text-heading">{campaign.title}</h3>
         <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-line" role="progressbar"
           aria-valuenow={campaign.percent} aria-valuemin={0} aria-valuemax={100}>
           <div className="h-full rounded-full bg-teal-brand" style={{ width: `${barWidth}%` }} />

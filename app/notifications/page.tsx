@@ -87,7 +87,7 @@ export default function NotificationsPage() {
     <div className="mx-auto max-w-3xl px-4 py-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold text-navy">Notifications</h1>
+          <h1 className="text-3xl font-bold text-heading">Notifications</h1>
           <p className="mt-1 text-muted">
             {unread > 0 ? `${unread} unread` : "All caught up."}
           </p>
@@ -110,14 +110,14 @@ export default function NotificationsPage() {
             <button key={value} type="button" onClick={() => setFilter(value)}
               aria-pressed={filter === value}
               className={`rounded-full px-4 py-2 text-sm font-semibold ${filter === value
-                ? "bg-navy text-white" : "border border-line bg-white text-muted"}`}>
+                ? "bg-navy text-white" : "border border-line bg-card text-muted"}`}>
               {label}
             </button>
           ))}
       </div>
 
       {items && items.filter((n) => filter === "all" || !n.isRead).length === 0 ? (
-        <p className="mt-8 rounded-2xl border border-line bg-white px-6 py-14 text-center text-muted">
+        <p className="mt-8 rounded-2xl border border-line bg-card px-6 py-14 text-center text-muted">
           {filter === "unread"
             ? "No unread notifications — all caught up."
             : "No notifications yet. Campaign approvals, rejections, contributions and goal milestones will appear here."}
@@ -127,12 +127,12 @@ export default function NotificationsPage() {
           {items?.filter((n) => filter === "all" || !n.isRead).map((n) => (
             <li key={n.id}
               className={`rounded-2xl border p-5 shadow-sm ${n.isRead
-                ? "border-line bg-white" : "border-teal-brand bg-teal-50"}`}>
+                ? "border-line bg-card" : "border-teal-brand bg-teal-50"}`}>
               <p className="text-xs font-bold uppercase tracking-wide text-teal-dark">
                 {TYPE_LABELS[n.type] ?? "Notification"}
               </p>
               <div className="mt-1 flex items-start justify-between gap-3">
-                <h2 className="font-bold break-words [overflow-wrap:anywhere] text-navy">{n.title}</h2>
+                <h2 className="font-bold break-words [overflow-wrap:anywhere] text-heading">{n.title}</h2>
                 {!n.isRead && (
                   <span className="shrink-0 rounded-full bg-teal-brand px-2.5 py-0.5 text-xs font-bold text-white">
                     New

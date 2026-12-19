@@ -43,7 +43,7 @@ export default function AdminReportsPage() {
   if (error && !data)
     return (
       <div className="mx-auto max-w-2xl px-4 py-16 text-center">
-        <h1 className="text-3xl font-bold text-navy">Admin reports</h1>
+        <h1 className="text-3xl font-bold text-heading">Admin reports</h1>
         <p role="alert" className="mt-5 rounded-2xl bg-red-50 px-6 py-8 font-medium text-red-700">{error}</p>
         <Link href="/my-campaigns" className="mt-5 inline-block font-bold text-teal-dark">
           ← Back to My campaigns
@@ -66,7 +66,7 @@ export default function AdminReportsPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
-      <h1 className="text-3xl font-bold text-navy">Admin reports</h1>
+      <h1 className="text-3xl font-bold text-heading">Admin reports</h1>
       <p className="mt-2 text-muted">
         Completed demo contributions only — refunded and failed rows never
         count as raised. Totals are derived from contribution records.
@@ -75,24 +75,24 @@ export default function AdminReportsPage() {
 
       <section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Totals">
         {stats.map(([label, value]) => (
-          <div key={label} className="rounded-2xl border border-line bg-white p-4 text-center shadow-sm">
-            <p className="break-words text-2xl font-bold text-navy">{value}</p>
+          <div key={label} className="rounded-2xl border border-line bg-card p-4 text-center shadow-sm">
+            <p className="break-words text-2xl font-bold text-heading">{value}</p>
             <p className="mt-1 text-sm text-muted">{label}</p>
           </div>
         ))}
       </section>
 
-      <h2 className="mt-10 text-2xl font-bold text-navy">Raised by category</h2>
+      <h2 className="mt-10 text-2xl font-bold text-heading">Raised by category</h2>
       {data.totals.contributions === 0 ? (
-        <p className="mt-4 rounded-2xl border border-line bg-white px-6 py-10 text-center text-muted">
+        <p className="mt-4 rounded-2xl border border-line bg-card px-6 py-10 text-center text-muted">
           No contributions yet — category totals will appear here.
         </p>
       ) : (
         <section className="mt-4 space-y-3" aria-label="By category">
           {data.byCategory.map((c) => (
-            <article key={c.slug} className="rounded-2xl border border-line bg-white p-5 shadow-sm">
+            <article key={c.slug} className="rounded-2xl border border-line bg-card p-5 shadow-sm">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="font-bold text-navy">{c.name}</h3>
+                <h3 className="font-bold text-heading">{c.name}</h3>
                 <p className="font-bold text-teal-dark">{formatUSD(c.raised)}</p>
               </div>
               <div className="mt-3 h-3 overflow-hidden rounded-full bg-page" aria-hidden="true">
@@ -109,13 +109,13 @@ export default function AdminReportsPage() {
         </section>
       )}
 
-      <h2 className="mt-10 text-2xl font-bold text-navy">Contributions by week (last 8 weeks)</h2>
-      <section className="mt-4 rounded-2xl border border-line bg-white p-5 shadow-sm"
+      <h2 className="mt-10 text-2xl font-bold text-heading">Contributions by week (last 8 weeks)</h2>
+      <section className="mt-4 rounded-2xl border border-line bg-card p-5 shadow-sm"
         aria-label="By week">
         <div className="flex h-44 items-end gap-2 sm:gap-4">
           {data.byWeek.map((w) => (
             <div key={w.weekStart} className="flex min-w-0 flex-1 flex-col items-center gap-2">
-              <span className="text-xs font-bold text-navy">
+              <span className="text-xs font-bold text-heading">
                 {w.amount ? formatUSD(w.amount) : "$0"}
               </span>
               <div className="flex h-28 w-full items-end rounded-t-lg bg-page">
@@ -137,11 +137,11 @@ export default function AdminReportsPage() {
         </ul>
       </section>
 
-      <h2 className="mt-10 text-2xl font-bold text-navy">Campaigns by status</h2>
+      <h2 className="mt-10 text-2xl font-bold text-heading">Campaigns by status</h2>
       <section className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="By status">
         {data.byStatus.map((s) => (
-          <div key={s.status} className="rounded-2xl border border-line bg-white p-4 text-center shadow-sm">
-            <p className="text-2xl font-bold text-navy">{s.count}</p>
+          <div key={s.status} className="rounded-2xl border border-line bg-card p-4 text-center shadow-sm">
+            <p className="text-2xl font-bold text-heading">{s.count}</p>
             <p className="mt-1 text-sm text-muted">{STATUS_LABELS[s.status] ?? s.status}</p>
           </div>
         ))}

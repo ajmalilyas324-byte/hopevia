@@ -8,7 +8,7 @@ import { api, fetchMe } from "@/lib/client/api";
 
 const MAX_LOGO_BYTES = 200 * 1024;
 const inputCls =
-  "mt-1.5 w-full rounded-xl border border-line bg-white px-4 py-3 text-ink outline-none focus:border-teal-brand";
+  "mt-1.5 w-full rounded-xl border border-line bg-card px-4 py-3 text-ink outline-none focus:border-teal-brand";
 
 export default function AdminBrandingPage() {
   const router = useRouter();
@@ -93,7 +93,7 @@ export default function AdminBrandingPage() {
   if (error && !loaded)
     return (
       <div className="mx-auto max-w-2xl px-4 py-16 text-center">
-        <h1 className="text-3xl font-bold text-navy">Admin branding</h1>
+        <h1 className="text-3xl font-bold text-heading">Admin branding</h1>
         <p role="alert" className="mt-5 rounded-2xl bg-red-50 px-6 py-8 font-medium text-red-700">{error}</p>
         <Link href="/my-campaigns" className="mt-5 inline-block font-bold text-teal-dark">
           ← Back to My campaigns
@@ -108,7 +108,7 @@ export default function AdminBrandingPage() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
-      <h1 className="text-3xl font-bold text-navy">Branding</h1>
+      <h1 className="text-3xl font-bold text-heading">Branding</h1>
       <p className="mt-2 text-muted">
         Change the site name, tagline, logo and main colour — no code needed.
         Saving updates the header, footer, browser-tab title and buttons
@@ -127,7 +127,7 @@ export default function AdminBrandingPage() {
         </p>
       )}
 
-      <section className="mt-6 rounded-2xl border border-line bg-white p-5 shadow-sm sm:p-6"
+      <section className="mt-6 rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6"
         aria-label="Live preview">
         <h2 className="text-sm font-bold uppercase tracking-wide text-muted">Preview</h2>
         <div className="mt-3 flex flex-wrap items-center gap-3 border-b border-line pb-4">
@@ -140,7 +140,7 @@ export default function AdminBrandingPage() {
               {siteName.charAt(0).toUpperCase() || "H"}
             </span>
           )}
-          <span className="max-w-56 truncate text-xl font-bold text-navy">
+          <span className="max-w-56 truncate text-xl font-bold text-heading">
             {siteName || "Site name"}
           </span>
           <span className="rounded-full px-4 py-2.5 font-semibold text-white"
@@ -149,7 +149,7 @@ export default function AdminBrandingPage() {
           </span>
         </div>
         <p className="pt-4 text-sm text-muted">
-          <span className="font-bold text-navy">{siteName || "Site name"}</span>
+          <span className="font-bold text-heading">{siteName || "Site name"}</span>
           {tagline ? ` — ${tagline}` : ""}
         </p>
         <p className="mt-1 text-sm text-muted">
@@ -157,10 +157,10 @@ export default function AdminBrandingPage() {
         </p>
       </section>
 
-      <form className="mt-6 space-y-5 rounded-2xl border border-line bg-white p-5 shadow-sm sm:p-6"
+      <form className="mt-6 space-y-5 rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6"
         onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <div>
-          <label htmlFor="branding-name" className="font-bold text-navy">Site name</label>
+          <label htmlFor="branding-name" className="font-bold text-heading">Site name</label>
           <input id="branding-name" className={inputCls} value={siteName}
             maxLength={40} required
             onChange={(e) => setSiteName(e.target.value)}
@@ -168,7 +168,7 @@ export default function AdminBrandingPage() {
           <p className="mt-1 text-sm text-muted">1–40 characters. Shown in the header, footer and browser tab.</p>
         </div>
         <div>
-          <label htmlFor="branding-tagline" className="font-bold text-navy">Tagline</label>
+          <label htmlFor="branding-tagline" className="font-bold text-heading">Tagline</label>
           <input id="branding-tagline" className={inputCls} value={tagline}
             maxLength={80}
             onChange={(e) => setTagline(e.target.value)}
@@ -176,16 +176,16 @@ export default function AdminBrandingPage() {
           <p className="mt-1 text-sm text-muted">Up to 80 characters. Shown in the footer and browser tab.</p>
         </div>
         <div>
-          <label htmlFor="branding-logo-file" className="font-bold text-navy">Logo image</label>
+          <label htmlFor="branding-logo-file" className="font-bold text-heading">Logo image</label>
           <input id="branding-logo-file" type="file"
             accept="image/png,image/jpeg,image/webp,image/svg+xml"
-            className="mt-1.5 block w-full text-sm text-muted"
+            className="mt-1.5 block min-h-12 w-full cursor-pointer rounded-xl border border-line bg-card px-3 py-2 text-sm text-muted file:mr-3 file:cursor-pointer file:rounded-full file:border-0 file:bg-teal-brand file:px-5 file:py-2.5 file:font-bold file:text-white hover:file:bg-teal-dark"
             onChange={(e) => onLogoFile(e.target.files?.[0])} />
           <p className="mt-1 text-sm text-muted">
             Upload a PNG, JPG, WebP or SVG up to 200 KB — easiest way.
             {uploadedLogo ? " An uploaded logo is selected." : ""}
           </p>
-          <label htmlFor="branding-logo-url" className="mt-4 block font-bold text-navy">
+          <label htmlFor="branding-logo-url" className="mt-4 block font-bold text-heading">
             …or logo image URL
           </label>
           <input id="branding-logo-url" className={inputCls} value={logoUrlText}
@@ -198,21 +198,21 @@ export default function AdminBrandingPage() {
           </p>
           {(uploadedLogo || logoUrlText.trim()) && (
             <button type="button"
-              className="mt-3 rounded-full border-2 border-line px-4 py-2 text-sm font-bold text-navy"
+              className="mt-3 rounded-full border-2 border-line px-4 py-2 text-sm font-bold text-heading"
               onClick={() => { setUploadedLogo(null); setLogoUrlText(""); }}>
               Remove logo
             </button>
           )}
         </div>
         <div>
-          <label htmlFor="branding-color" className="font-bold text-navy">Main colour</label>
+          <label htmlFor="branding-color" className="font-bold text-heading">Main colour</label>
           <div className="mt-1.5 flex items-center gap-3">
             <input id="branding-color" type="color"
-              className="h-12 w-16 shrink-0 cursor-pointer rounded-xl border border-line bg-white p-1"
+              className="h-12 w-16 shrink-0 cursor-pointer rounded-xl border border-line bg-card p-1"
               value={previewColor}
               onChange={(e) => setPrimaryColor(e.target.value)} />
             <input aria-label="Main colour hex code"
-              className="w-36 rounded-xl border border-line bg-white px-4 py-3 font-mono text-ink outline-none focus:border-teal-brand"
+              className="w-36 rounded-xl border border-line bg-card px-4 py-3 font-mono text-ink outline-none focus:border-teal-brand"
               value={primaryColor} maxLength={7}
               onChange={(e) => setPrimaryColor(e.target.value)}
               placeholder="#009688" />

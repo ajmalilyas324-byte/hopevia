@@ -37,7 +37,7 @@ export default function ShareButton({ title }: { title: string }) {
   return (
     <div>
       <button type="button" onClick={share}
-        className="w-full rounded-2xl border-2 border-line bg-white py-3.5 font-bold text-navy hover:border-teal-brand">
+        className="w-full rounded-2xl border-2 border-line bg-card py-3.5 font-bold text-heading hover:border-teal-brand">
         {state === "copied" ? "Link copied ✓" : "Share campaign"}
       </button>
       {state === "failed" && (

@@ -8,14 +8,14 @@ const steps = [
 export default function HowItWorksPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-12">
-      <h1 className="text-3xl font-bold text-navy">How Hopevia works</h1>
+      <h1 className="text-3xl font-bold text-heading">How Hopevia works</h1>
       <p className="mt-3 text-lg text-muted">
         Small help from many people becomes one big change. Here is the whole journey.
       </p>
       <div className="mt-8 space-y-4">
         {steps.map((s) => (
-          <section key={s.title} className="rounded-2xl border border-line bg-white p-6">
-            <h2 className="text-xl font-bold text-navy">{s.title}</h2>
+          <section key={s.title} className="rounded-2xl border border-line bg-card p-6">
+            <h2 className="text-xl font-bold text-heading">{s.title}</h2>
             <p className="mt-2 leading-relaxed text-muted">{s.body}</p>
           </section>
         ))}

@@ -78,7 +78,7 @@ function MyCampaignsInner() {
     <div className="mx-auto max-w-6xl px-4 py-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold text-navy">My campaigns</h1>
+          <h1 className="text-3xl font-bold text-heading">My campaigns</h1>
           {profile && (
             <p className="mt-1 text-muted">
               {profile.name} · {profile.email} · role: {profile.role}
@@ -92,7 +92,7 @@ function MyCampaignsInner() {
             Start a campaign
           </Link>
           <button type="button" onClick={signOut}
-            className="rounded-full border-2 border-line bg-white px-5 py-2.5 font-bold text-navy">
+            className="rounded-full border-2 border-line bg-card px-5 py-2.5 font-bold text-heading">
             Sign out
           </button>
         </div>
@@ -110,8 +110,8 @@ function MyCampaignsInner() {
       )}
 
       {items && items.length === 0 ? (
-        <div className="mt-8 rounded-2xl border border-line bg-white px-6 py-14 text-center">
-          <p className="text-lg font-semibold text-navy">No campaigns yet</p>
+        <div className="mt-8 rounded-2xl border border-line bg-card px-6 py-14 text-center">
+          <p className="text-lg font-semibold text-heading">No campaigns yet</p>
           <p className="mt-2 text-muted">
             Start your first campaign — save a draft, then submit it for review.
           </p>
@@ -124,9 +124,9 @@ function MyCampaignsInner() {
         <section className="mt-7 grid gap-5 md:grid-cols-2" aria-label="My campaigns">
           {items?.map((c) => (
             <article key={c.id}
-              className="flex flex-col rounded-2xl border border-line bg-white p-5 shadow-sm">
+              className="flex flex-col rounded-2xl border border-line bg-card p-5 shadow-sm">
               <div className="flex items-start justify-between gap-3">
-                <h2 className="text-lg font-bold leading-snug text-navy">{c.title}</h2>
+                <h2 className="text-lg font-bold leading-snug text-heading">{c.title}</h2>
                 <StatusBadge status={c.status} />
               </div>
               <p className="mt-1 text-sm text-muted">
@@ -176,7 +176,7 @@ function MyCampaignsInner() {
                 )}
                 {["live", "funded", "closed"].includes(c.status) && (
                   <Link href={`/campaigns/${c.slug}`}
-                    className="rounded-full border-2 border-line px-4 py-2 text-sm font-bold text-navy">
+                    className="rounded-full border-2 border-line px-4 py-2 text-sm font-bold text-heading">
                     View page
                   </Link>
                 )}
@@ -198,7 +198,7 @@ function MyCampaignsInner() {
 
               {c.history.length > 0 && (
                 <details className="mt-4 border-t border-line pt-3 text-sm text-muted">
-                  <summary className="cursor-pointer font-semibold text-navy">
+                  <summary className="cursor-pointer font-semibold text-heading">
                     Status history
                   </summary>
                   <ul className="mt-2 space-y-1.5">

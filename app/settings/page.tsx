@@ -62,7 +62,7 @@ export default function SettingsPage() {
   if (error && !profile)
     return (
       <div className="mx-auto max-w-2xl px-4 py-16 text-center">
-        <h1 className="text-3xl font-bold text-navy">Settings</h1>
+        <h1 className="text-3xl font-bold text-heading">Settings</h1>
         <p role="alert" className="mt-5 rounded-2xl bg-red-50 px-6 py-8 font-medium text-red-700">{error}</p>
         <Link href="/login?next=/settings" className="mt-5 inline-block font-bold text-teal-dark">
           Sign in →
@@ -77,7 +77,7 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">
-      <h1 className="text-3xl font-bold text-navy">Settings</h1>
+      <h1 className="text-3xl font-bold text-heading">Settings</h1>
       <p className="mt-2 text-muted">
         Your profile and password. Role and verified status are managed by
         an admin.
@@ -95,25 +95,25 @@ export default function SettingsPage() {
         <p role="alert" className="mt-5 rounded-xl bg-red-50 px-4 py-3 font-medium text-red-700">{error}</p>
       )}
 
-      <section className="mt-6 rounded-2xl border border-line bg-white p-5 shadow-sm sm:p-6"
+      <section className="mt-6 rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6"
         aria-label="Profile">
-        <h2 className="text-xl font-bold text-navy">Profile</h2>
+        <h2 className="text-xl font-bold text-heading">Profile</h2>
         <dl className="mt-3 space-y-1 text-sm text-muted">
           <div className="flex flex-wrap gap-2">
-            <dt className="font-bold text-navy">Email</dt>
+            <dt className="font-bold text-heading">Email</dt>
             <dd className="break-all">{profile.email}</dd>
           </div>
           <div className="flex flex-wrap gap-2">
-            <dt className="font-bold text-navy">Role</dt>
+            <dt className="font-bold text-heading">Role</dt>
             <dd>{profile.role === "admin" ? "Admin" : "User"}</dd>
           </div>
           <div className="flex flex-wrap gap-2">
-            <dt className="font-bold text-navy">Creator</dt>
+            <dt className="font-bold text-heading">Creator</dt>
             <dd>{profile.isVerified ? "✓ Verified creator" : "Not verified yet"}</dd>
           </div>
         </dl>
         <form onSubmit={saveName} className="mt-5">
-          <label className="block text-sm font-bold text-navy" htmlFor="settings-name">
+          <label className="block text-sm font-bold text-heading" htmlFor="settings-name">
             Display name
           </label>
           <input id="settings-name" value={name} maxLength={80}
@@ -129,9 +129,9 @@ export default function SettingsPage() {
         </form>
       </section>
 
-      <section className="mt-6 rounded-2xl border border-line bg-white p-5 shadow-sm sm:p-6"
+      <section className="mt-6 rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6"
         aria-label="Password">
-        <h2 className="text-xl font-bold text-navy">Change password</h2>
+        <h2 className="text-xl font-bold text-heading">Change password</h2>
         <p className="mt-1 text-sm text-muted">
           {mode === "demo"
             ? "Demo account password — changed in the local demo store only."
@@ -139,7 +139,7 @@ export default function SettingsPage() {
         </p>
         <form onSubmit={savePassword} className="mt-4 space-y-4">
           <div>
-            <label className="block text-sm font-bold text-navy" htmlFor="current-password">
+            <label className="block text-sm font-bold text-heading" htmlFor="current-password">
               Current password
             </label>
             <input id="current-password" type="password" value={currentPassword}
@@ -147,7 +147,7 @@ export default function SettingsPage() {
               autoComplete="current-password" />
           </div>
           <div>
-            <label className="block text-sm font-bold text-navy" htmlFor="new-password">
+            <label className="block text-sm font-bold text-heading" htmlFor="new-password">
               New password (at least 8 characters)
             </label>
             <input id="new-password" type="password" value={newPassword}
@@ -155,7 +155,7 @@ export default function SettingsPage() {
               autoComplete="new-password" />
           </div>
           <div>
-            <label className="block text-sm font-bold text-navy" htmlFor="confirm-password">
+            <label className="block text-sm font-bold text-heading" htmlFor="confirm-password">
               Confirm new password
             </label>
             <input id="confirm-password" type="password" value={confirmPassword}

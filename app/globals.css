@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-navy: #0d2a43;
   --color-teal-brand: #009688;
@@ -9,6 +11,36 @@
   --color-muted: #5b6b7a;
   --color-line: #dbe4ee;
   --color-page: #f4f8fb;
+  /* Semantic surfaces: flip in dark mode (see html.dark below).
+     bg-card replaces bg-white, text-heading replaces text-navy,
+     so navy buttons (bg-navy + text-white) stay navy in both. */
+  --color-card: #ffffff;
+  --color-heading: #0d2a43;
 }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; color-scheme: light; }
 body { background: var(--color-page); color: var(--color-ink); }
+
+/* Dark appearance: same layout, dark surfaces, light text.
+   Brand colour (admin-set inline vars) is untouched. */
+html.dark {
+  color-scheme: dark;
+  --color-page: #0b141d;
+  --color-card: #14212f;
+  --color-heading: #e8eff5;
+  --color-ink: #dbe6ef;
+  --color-muted: #9fb0c0;
+  --color-line: #26394c;
+}
+/* Accent text + alert tints: light-theme shades are too dark/pale
+   on dark surfaces, so lighten the text and deepen the tints. */
+html.dark .text-teal-dark { color: var(--color-teal-light); }
+html.dark .bg-red-50 { background-color: #3a1d22; }
+html.dark .text-red-700, html.dark .text-red-800, html.dark .text-red-900 { color: #f3b3ba; }
+html.dark .bg-amber-50 { background-color: #3a2f16; }
+html.dark .text-amber-800 { color: #f2d492; }
+html.dark .bg-teal-50 { background-color: #10332f; }
+html.dark .bg-green-50 { background-color: #14301f; }
+html.dark .text-green-800 { color: #a7e8bd; }
+html.dark .bg-slate-100, html.dark .bg-slate-200 { background-color: #22344a; }
+html.dark input::placeholder, html.dark textarea::placeholder { color: #71869a; }
+html.dark .text-slate-600, html.dark .text-slate-700 { color: #c3d2e0; }

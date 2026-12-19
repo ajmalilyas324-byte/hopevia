@@ -19,7 +19,7 @@ export default function CreateCampaignPage() {
     return <p className="px-4 py-16 text-center text-muted">Loading…</p>;
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
-      <h1 className="text-3xl font-bold text-navy sm:text-4xl">Start your campaign</h1>
+      <h1 className="text-3xl font-bold text-heading sm:text-4xl">Start your campaign</h1>
       <p className="mt-2 text-muted">
         Tell your story — save a draft, or submit it for admin review.
       </p>

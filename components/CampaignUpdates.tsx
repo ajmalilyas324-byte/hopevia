@@ -67,11 +67,11 @@ export default function CampaignUpdates({
 
   return (
     <section className="mt-8" aria-label="Campaign updates">
-      <h2 className="text-xl font-bold text-navy">Campaign updates</h2>
+      <h2 className="text-xl font-bold text-heading">Campaign updates</h2>
 
       {isOwner && acceptingUpdates && (
-        <div className="mt-4 rounded-2xl border-2 border-teal-brand bg-white p-5">
-          <h3 className="font-bold text-navy">
+        <div className="mt-4 rounded-2xl border-2 border-teal-brand bg-card p-5">
+          <h3 className="font-bold text-heading">
             {editingId ? "Edit your update" : "Post an update for supporters"}
           </h3>
           <p className="mt-1 text-sm text-muted">
@@ -123,8 +123,8 @@ export default function CampaignUpdates({
       ) : (
         <div className="mt-4 space-y-4">
           {updates.map((u) => (
-            <article key={u.id} className="rounded-2xl border border-line bg-white p-5">
-              <h3 className="font-bold break-words [overflow-wrap:anywhere] text-navy">{u.title}</h3>
+            <article key={u.id} className="rounded-2xl border border-line bg-card p-5">
+              <h3 className="font-bold break-words [overflow-wrap:anywhere] text-heading">{u.title}</h3>
               <p className="mt-1 text-sm text-muted">
                 {new Date(u.createdAt).toLocaleDateString("en-US",
                   { year: "numeric", month: "long", day: "numeric" })}

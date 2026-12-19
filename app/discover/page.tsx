@@ -56,13 +56,13 @@ export default async function DiscoverPage({
   };
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
-      <h1 className="text-3xl font-bold text-navy">Discover campaigns</h1>
+      <h1 className="text-3xl font-bold text-heading">Discover campaigns</h1>
       <p className="mt-2 text-muted">
         {result.total} campaign{result.total === 1 ? "" : "s"} found
         {params.q ? <> for “{params.q}”</> : null}. Demo — contributions are simulated.
       </p>
       <form action="/discover" method="get"
-        className="mt-6 flex max-w-xl items-center gap-2 rounded-full border border-line bg-white p-1.5 shadow-sm">
+        className="mt-6 flex max-w-xl items-center gap-2 rounded-full border border-line bg-card p-1.5 shadow-sm">
         <input name="q" type="search" maxLength={100} defaultValue={params.q ?? ""} placeholder="Search campaigns…"
           aria-label="Search campaigns" className="min-w-0 flex-1 bg-transparent px-4 py-2.5 outline-none" />
         {params.category && <input type="hidden" name="category" value={params.category} />}
@@ -73,10 +73,10 @@ export default async function DiscoverPage({
 
       <div className="mt-6 flex flex-wrap gap-2" id="categories">
         <Link href={link({ category: undefined, page: undefined })}
-          className={`rounded-full px-5 py-2.5 font-semibold ${!params.category ? "bg-navy text-white" : "border border-line bg-white text-muted"}`}>All</Link>
+          className={`rounded-full px-5 py-2.5 font-semibold ${!params.category ? "bg-navy text-white" : "border border-line bg-card text-muted"}`}>All</Link>
         {categories.map((c) => (
           <Link key={c.id} href={link({ category: c.slug, page: undefined })}
-            className={`rounded-full px-5 py-2.5 font-semibold ${params.category === c.slug ? "bg-navy text-white" : "border border-line bg-white text-muted"}`}>{c.name}</Link>
+            className={`rounded-full px-5 py-2.5 font-semibold ${params.category === c.slug ? "bg-navy text-white" : "border border-line bg-card text-muted"}`}>{c.name}</Link>
         ))}
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -84,7 +84,7 @@ export default async function DiscoverPage({
         {STATUSES.map((st) => (
           <Link key={st.label} href={link({ status: st.value, page: undefined })}
             aria-current={status === st.value ? "true" : undefined}
-            className={`rounded-full px-4 py-2 text-sm font-semibold ${status === st.value ? "bg-teal-brand text-white" : "border border-line bg-white text-muted"}`}>{st.label}</Link>
+            className={`rounded-full px-4 py-2 text-sm font-semibold ${status === st.value ? "bg-teal-brand text-white" : "border border-line bg-card text-muted"}`}>{st.label}</Link>
         ))}
         {hasFilters && (
           <Link href="/discover" className="px-2 py-2 text-sm font-bold text-red-700">
@@ -96,13 +96,13 @@ export default async function DiscoverPage({
         <span className="text-sm font-medium text-muted">Sort by:</span>
         {SORTS.map((s) => (
           <Link key={s.value} href={link({ sort: s.value, page: undefined })}
-            className={`rounded-full px-4 py-2 text-sm font-semibold ${sort === s.value ? "bg-teal-brand text-white" : "border border-line bg-white text-muted"}`}>{s.label}</Link>
+            className={`rounded-full px-4 py-2 text-sm font-semibold ${sort === s.value ? "bg-teal-brand text-white" : "border border-line bg-card text-muted"}`}>{s.label}</Link>
         ))}
       </div>
 
       {result.items.length === 0 ? (
-        <div className="mt-8 rounded-2xl border border-line bg-white px-6 py-14 text-center">
-          <p className="text-lg font-semibold text-navy">No campaigns found</p>
+        <div className="mt-8 rounded-2xl border border-line bg-card px-6 py-14 text-center">
+          <p className="text-lg font-semibold text-heading">No campaigns found</p>
           <p className="mt-2 text-muted">Try a different search word or category.</p>
           <Link href="/discover" className="mt-5 inline-block rounded-full bg-teal-brand px-6 py-3 font-semibold text-white">Clear filters</Link>
         </div>
@@ -122,20 +122,20 @@ export default async function DiscoverPage({
         <nav className="mt-4 flex flex-wrap items-center justify-center gap-2" aria-label="Pagination">
           {result.page > 1 && (
             <Link href={link({ page: String(result.page - 1) })}
-              className="rounded-full border border-line bg-white px-4 py-2.5 font-semibold text-muted">
+              className="rounded-full border border-line bg-card px-4 py-2.5 font-semibold text-muted">
               ← Previous
             </Link>
           )}
           {Array.from({ length: result.totalPages }, (_, i) => i + 1).map((p) => (
             <Link key={p} href={link({ page: String(p) })}
               aria-current={p === result.page ? "page" : undefined}
-              className={`flex h-11 w-11 items-center justify-center rounded-full font-semibold ${p === result.page ? "bg-navy text-white" : "border border-line bg-white text-muted"}`}>
+              className={`flex h-11 w-11 items-center justify-center rounded-full font-semibold ${p === result.page ? "bg-navy text-white" : "border border-line bg-card text-muted"}`}>
               {p}
             </Link>
           ))}
           {result.page < result.totalPages && (
             <Link href={link({ page: String(result.page + 1) })}
-              className="rounded-full border border-line bg-white px-4 py-2.5 font-semibold text-muted">
+              className="rounded-full border border-line bg-card px-4 py-2.5 font-semibold text-muted">
               Next →
             </Link>
           )}

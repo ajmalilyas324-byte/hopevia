@@ -42,29 +42,29 @@ function AuthFormInner({ kind }: { kind: "login" | "signup" }) {
 
   return (
     <div className="mx-auto max-w-md px-4 py-10">
-      <h1 className="text-center text-3xl font-bold text-navy">
+      <h1 className="text-center text-3xl font-bold text-heading">
         {kind === "signup" ? "Create your account" : "Welcome back"}
       </h1>
       <p className="mt-2 text-center text-muted">
         One account can both contribute and create campaigns.
       </p>
       <form onSubmit={submit}
-        className="mt-7 space-y-4 rounded-2xl border border-line bg-white p-6 shadow-sm">
+        className="mt-7 space-y-4 rounded-2xl border border-line bg-card p-6 shadow-sm">
         {kind === "signup" && (
           <div>
-            <label className="block font-bold text-navy" htmlFor="auth-name">Your name</label>
+            <label className="block font-bold text-heading" htmlFor="auth-name">Your name</label>
             <input id="auth-name" className={inputCls} value={name} autoComplete="name"
               onChange={(e) => setName(e.target.value)} placeholder="e.g. Alex Morgan" required />
           </div>
         )}
         <div>
-          <label className="block font-bold text-navy" htmlFor="auth-email">Email</label>
+          <label className="block font-bold text-heading" htmlFor="auth-email">Email</label>
           <input id="auth-email" className={inputCls} type="email" value={email}
             autoComplete="email" onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com" required />
         </div>
         <div>
-          <label className="block font-bold text-navy" htmlFor="auth-password">Password</label>
+          <label className="block font-bold text-heading" htmlFor="auth-password">Password</label>
           <input id="auth-password" className={inputCls} type="password" value={password}
             autoComplete={kind === "signup" ? "new-password" : "current-password"}
             onChange={(e) => setPassword(e.target.value)}

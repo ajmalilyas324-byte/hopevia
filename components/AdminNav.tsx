@@ -17,7 +17,7 @@ export default function AdminNav(
           className={`rounded-full px-5 py-2.5 text-sm font-bold ${
             active === tab.key
               ? "bg-navy text-white"
-              : "border-2 border-line bg-white text-navy"}`}>
+              : "border-2 border-line bg-card text-heading"}`}>
           {tab.label}
         </Link>
       ))}

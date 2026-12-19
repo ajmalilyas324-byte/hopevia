@@ -11,7 +11,7 @@ import { validateCampaignInput } from "@/lib/validation";
 
 const inputCls =
   "mt-1.5 w-full rounded-xl border border-line bg-page px-4 py-3 outline-none focus:border-teal-brand disabled:opacity-60";
-const labelCls = "block font-bold text-navy";
+const labelCls = "block font-bold text-heading";
 
 /**
  * Create / edit campaign form with live preview (mockup 03).
@@ -77,7 +77,7 @@ export default function CampaignForm({ existing }: { existing?: Campaign }) {
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[1.7fr_1fr]">
-      <section className="rounded-2xl border border-line bg-white p-5 shadow-sm sm:p-7">
+      <section className="rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-7">
         {existing?.status === "rejected" && existing.rejectionReason && (
           <p className="mb-5 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">
             <strong>Admin feedback:</strong> {existing.rejectionReason}
@@ -146,13 +146,13 @@ export default function CampaignForm({ existing }: { existing?: Campaign }) {
       <div className="space-y-4 lg:sticky lg:top-32">
         <section className="rounded-2xl bg-[#e6f4f2] p-5" aria-label="Live preview">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-lg font-bold text-navy">Live preview</h2>
+            <h2 className="text-lg font-bold text-heading">Live preview</h2>
             {existing && <StatusBadge status={existing.status} />}
           </div>
-          <div className="mt-4 overflow-hidden rounded-2xl border border-line bg-white">
+          <div className="mt-4 overflow-hidden rounded-2xl border border-line bg-card">
             <CampaignArt categorySlug={category.slug} categoryName={category.name} />
             <div className="p-5">
-              <h3 className="min-h-14 break-words [overflow-wrap:anywhere] text-lg font-bold leading-snug text-navy">
+              <h3 className="min-h-14 break-words [overflow-wrap:anywhere] text-lg font-bold leading-snug text-heading">
                 {title.trim() || "Your campaign title"}
               </h3>
               <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-line">
@@ -179,7 +179,7 @@ export default function CampaignForm({ existing }: { existing?: Campaign }) {
           ) : (
             <>
               <button type="button" disabled={!!busy} onClick={() => submit("draft")}
-                className="flex-1 rounded-2xl border-2 border-line bg-white px-6 py-4 font-bold text-navy disabled:opacity-60">
+                className="flex-1 rounded-2xl border-2 border-line bg-card px-6 py-4 font-bold text-heading disabled:opacity-60">
                 {busy === "draft" ? "Saving…" : "Save draft"}
               </button>
               <button type="button" disabled={!!busy} onClick={() => submit("submit")}
