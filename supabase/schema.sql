@@ -469,6 +469,11 @@ create or replace view public.public_contributions as
   join public.campaigns on campaigns.id = contributions.campaign_id
   where contributions.status = 'completed';
 grant select on public.public_contributions to anon, authenticated;
+-- Live fix 19 Dec 2026: new Supabase projects default views to
+-- security_invoker, which made public totals read $0 (RLS hid the rows).
+-- The view must run as owner so masked public totals/supporters work
+-- while the contributions table itself stays private.
+alter view public.public_contributions set (security_invoker = false);
 create policy "contributions admin update" on public.contributions for update
   using (public.is_admin()) with check (public.is_admin());
 
