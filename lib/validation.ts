@@ -300,9 +300,16 @@ export function weakPasswordError(password: string, email = ""): string | null {
  * is allowed — only exact reserved labels, any "hopevia" mention, and
  * any "anonymous" word are blocked. Admins are exempted by callers.
  */
-export function isReservedDisplayName(name: string): boolean {
-  const norm = name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+/** Fold a display name for comparison: case, accents, extra spaces and
+ * punctuation do not make two names different ("Demo  Creator",
+ * "demo-creator" and "Demo Creator" are the same label on the wall). */
+export function normalizeDisplayName(name: string): string {
+  return name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
     .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+export function isReservedDisplayName(name: string): boolean {
+  const norm = normalizeDisplayName(name);
   if (!norm) return false;
   const exact = new Set(["anonymous", "admin", "administrator", "moderator",
     "support", "team", "staff", "official", "system", "supporter",

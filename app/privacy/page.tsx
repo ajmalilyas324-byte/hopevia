@@ -46,15 +46,17 @@ export default async function PrivacyPage() {
         Signed in, open{" "}
         <Link href="/settings" className="font-bold text-teal-dark">Settings</Link>{" "}
         and choose &ldquo;Download my data&rdquo; to get a JSON file with
-        your profile, campaigns, contributions and notifications.
+        your profile, campaigns, campaign updates, contributions,
+        reports you filed and notifications.
       </p>
 
       <h2 className={h2}>Delete your account</h2>
       <p className={p}>
         In Settings you can delete your account (your password is asked
         again to confirm). Your name is replaced with &ldquo;Deleted
-        user&rdquo;, your supporter messages are removed, your draft
-        campaigns are deleted and your other campaigns are archived so
+        user&rdquo;, your supporter messages, campaign stories and
+        campaign updates are removed, your draft campaigns are
+        deleted and your other campaigns are archived so
         they leave the public site. Other people&rsquo;s contributions to
         your campaigns keep their amounts, so campaign totals never change
         under other supporters — but nothing public keeps your name.

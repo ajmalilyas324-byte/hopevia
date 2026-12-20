@@ -95,12 +95,31 @@ export function ResetPasswordForm() {
     // #error=…&error_description=… for an expired/used link).
     const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
     const token = hash.get("access_token") ?? "";
-    const description = hash.get("error_description") ?? "";
+    const type = hash.get("type") ?? "";
+    const errorCode = hash.get("error_code") ?? "";
+    const error = hash.get("error") ?? "";
     // Never leave the token sitting in the address bar / history.
     window.history.replaceState(null, "", window.location.pathname);
-    if (token) setAccessToken(token);
-    else setLinkError(
-      description.replace(/\+/g, " ") ||
+    // Loop 205 Minor 1 (client half): when the link states its type,
+    // only a recovery link may set a password here. (The server
+    // enforces the same rule on the token itself; this just fails
+    // fast and honestly. A missing type is left to the server.)
+    if (token && (!type || type === "recovery")) {
+      setAccessToken(token);
+      return;
+    }
+    // Loop 205 Minor 2: never render the hash's error_description
+    // verbatim — anyone could craft a link on this real domain
+    // showing their own phishing text as an official error. Map
+    // only known Supabase error codes to our own wording; anything
+    // else gets the generic message.
+    const knownErrors: Record<string, string> = {
+      otp_expired:
+        "This reset link has expired or was already used. Please request a new one.",
+      access_denied:
+        "This reset link is invalid or has expired. Please request a new one.",
+    };
+    setLinkError(knownErrors[errorCode] ?? knownErrors[error] ??
       "This reset link is invalid or has expired. Please request a new one.");
   }, []);
 

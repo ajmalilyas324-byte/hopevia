@@ -154,7 +154,15 @@ export default function AdminCampaignReportsPage() {
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button type="button" className={btn}
                     disabled={busy !== ""}
-                    onClick={() => void reportAction(r.id, "dismiss")}>
+                    onClick={() => {
+                      // Loop 206 Minor 1: dismiss is final for this
+                      // reporter (they cannot report the campaign
+                      // again), so it asks first like archive does.
+                      if (window.confirm(
+                        `Dismiss the report about “${r.campaignTitle}”? ` +
+                        "The reporter will not be able to report this campaign again."))
+                        void reportAction(r.id, "dismiss");
+                    }}>
                     Dismiss
                   </button>
                   <button type="button" className={btn}
@@ -166,7 +174,16 @@ export default function AdminCampaignReportsPage() {
                     <button type="button"
                       className="rounded-full bg-red-700 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
                       disabled={busy !== ""}
-                      onClick={() => void reportAction(r.id, "archive")}>
+                      onClick={() => {
+                        // Loop 206 Minor 1: archiving cannot be
+                        // undone, and this button sits beside
+                        // Dismiss — confirm with the campaign name,
+                        // like the admin and My Campaigns pages do.
+                        if (window.confirm(
+                          `Archive “${r.campaignTitle}”? It will stop ` +
+                          "accepting contributions and cannot be brought back."))
+                          void reportAction(r.id, "archive");
+                      }}>
                       Archive campaign
                     </button>
                   )}

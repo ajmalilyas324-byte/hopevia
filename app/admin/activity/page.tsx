@@ -16,6 +16,11 @@ const ACTION_LABELS: Record<string, string> = {
   delete: "Deleted account",
   branding_update: "Changed site branding",
   hide_message: "Removed a support message",
+  admin_refund: "Refunded a contribution (admin)",
+  owner_refund: "Refunded own contribution",
+  report_dismiss: "Dismissed a campaign report",
+  report_resolve: "Resolved a campaign report",
+  report_archive: "Archived campaign from a report",
 };
 
 /**
@@ -23,7 +28,9 @@ const ACTION_LABELS: Record<string, string> = {
  * branding save, with who did it, whom it affected, what changed
  * (old -> new) and when. Any admin can read it; nobody can edit
  * or delete rows. Campaign approve/reject/close/archive decisions
- * live in each campaign's status history instead.
+ * live in each campaign's status history instead. Loop 203 adds
+ * refunds (admin + owner, separate labels) and campaign-report
+ * dismiss/resolve/archive decisions.
  */
 export default function AdminActivityPage() {
   const router = useRouter();
@@ -62,9 +69,10 @@ export default function AdminActivityPage() {
     <div className="mx-auto max-w-6xl px-4 py-8">
       <h1 className="text-3xl font-bold text-heading">Admin activity</h1>
       <p className="mt-2 text-muted">
-        Every admin decision about user accounts and site branding —
-        who did it, whom it affected, and when. Campaign approvals
-        and rejections are in each campaign&apos;s status history.
+        Every admin decision about user accounts, site branding,
+        refunds and campaign reports — who did it, what it affected,
+        and when. Campaign approvals and rejections are in each
+        campaign&apos;s status history.
       </p>
       <AdminNav active="activity" />
       {items.length === 0 ? (
@@ -72,7 +80,8 @@ export default function AdminActivityPage() {
           <p className="text-lg font-semibold text-heading">No admin activity yet</p>
           <p className="mt-2 text-muted">
             When an admin verifies, promotes, deactivates or deletes a
-            user — or changes the site branding — it will appear here.
+            user, changes the site branding, refunds a contribution or
+            decides a campaign report — it will appear here.
           </p>
         </div>
       ) : (
@@ -104,8 +113,12 @@ export default function AdminActivityPage() {
                 </div>
                 <span className="shrink-0 rounded-full bg-gray-100 px-3 py-1 text-xs font-bold text-muted">
                   {entry.targetType === "site_settings" ? "Branding"
-                    : entry.targetType === "contribution"
-                      ? "Support message" : "User"}
+                    : entry.targetType === "campaign_report"
+                      ? "Campaign report"
+                      : entry.targetType === "contribution"
+                        ? entry.action === "hide_message"
+                          ? "Support message" : "Contribution"
+                        : "User"}
                 </span>
               </div>
             </li>

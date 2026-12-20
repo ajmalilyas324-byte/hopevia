@@ -117,19 +117,34 @@ Development Internship, Task 01. Final deadline: **20 January 2027**.
   5 emails/hour per email+IP cap) and can resend the signup confirmation
   email; the emailed link lands on `/reset-password`, which verifies
   the recovery token server-side, applies the signup password rules,
-  and revokes all sessions. Settings also has email change (current
+  and revokes all sessions. Since Loop 205 the reset endpoint also
+  requires the token to be a recovery session, not an ordinary login
+  session: after Supabase validates the token, its JWT `amr` claim
+  must show an emailed-link method (`otp`/`recovery`) and no
+  `password` method, otherwise the generic invalid/expired answer
+  is returned — a stolen session alone can no longer reset the
+  password. Residual risk: the `amr` labelling is Supabase-version
+  dependent and demo mode has no real recovery tokens, so after
+  deploying this, prove it once live (request a real reset email,
+  open the link, set a new password); if Supabase ever stops
+  stamping `amr` on recovery sessions, resets fail closed with the
+  generic message rather than opening up. Settings also has email change (current
   password required; live mode confirms via a link to the new address).
   Demo mode sends no email and says so on the page. **Owner step:**
   Supabase dashboard → Authentication → URL Configuration → add
   `https://<live-url>/reset-password` and `https://<live-url>/login`
   to Redirect URLs, or recovery/confirmation links fall back to the
   Site URL instead of landing on those pages.
-- **Data rights (Loop 161):** Settings → "Download my data" (JSON:
-  profile/campaigns/contributions/notifications) and "Delete my
-  account" (password + typed DELETE). Deletion anonymises instead of
+- **Data rights (Loop 161, completed Loop 204):** Settings →
+  "Download my data" (JSON: profile/campaigns/campaign updates/
+  contributions/reports you filed/notifications, with a
+  `notificationsTruncated` flag past 1000) and "Delete my account"
+  (password + typed DELETE). Deletion anonymises instead of
   hard-deleting the profile row: name becomes "Deleted user",
   supporter labels/messages are scrubbed (amounts stay, so totals
-  never move), drafts are deleted, other campaigns archived,
+  never move), the creator's campaign title/story/image and every
+  campaign update are removed (archived record keeps amounts/dates),
+  drafts are deleted, other campaigns archived,
   notifications removed, sign-in blocked for good. Admins get the
   same delete action on Admin → Users. `/privacy` and `/terms` pages
   explain this in plain language. **Never delete a user in the

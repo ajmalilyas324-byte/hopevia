@@ -23,7 +23,7 @@ interface UsersResponse {
 type Action = "deactivate" | "reactivate" | "promote" | "demote" | "verify" | "unverify" | "delete";
 const CONFIRM: Partial<Record<Action, (u: AdminUser) => string>> = {
   deactivate: (u) => `Deactivate ${adminDisplayName(u.name, u.email)}? They will be signed out and cannot sign in until reactivated.`,
-  delete: (u) => `Delete ${adminDisplayName(u.name, u.email)}'s account for good? Their name and messages are removed, drafts deleted and other campaigns archived. This cannot be undone (deactivate instead if it may be temporary).`,
+  delete: (u) => `Delete ${adminDisplayName(u.name, u.email)}'s account for good? Their name, messages, campaign stories and updates are removed, drafts deleted and other campaigns archived. This cannot be undone (deactivate instead if it may be temporary).`,
   demote: (u) => `Remove admin role from ${adminDisplayName(u.name, u.email)}?`,
   promote: (u) => `Make ${adminDisplayName(u.name, u.email)} an admin? Admins can approve campaigns and manage users.`,
 };

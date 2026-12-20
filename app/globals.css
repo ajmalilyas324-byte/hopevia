@@ -126,3 +126,10 @@ html.dark .border-amber-200 { border-color: #6e5a2e; }
   [role="progressbar"] { border: 1px solid CanvasText; }
   [role="progressbar"] > * { background: Highlight; forced-color-adjust: none; }
 }
+
+/* UI plan P9: designed keyboard focus ring (was browser default only). */
+:focus-visible {
+  outline: 3px solid var(--color-teal-brand);
+  outline-offset: 2px;
+  border-radius: 4px;
+}

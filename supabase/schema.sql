@@ -653,6 +653,28 @@ begin
   if old.creator_id <> auth.uid() then
     raise exception 'Only the campaign owner or an admin can change this campaign.';
   end if;
+  -- Loop 204: account-deletion scrub. The owner archives the campaign
+  -- and replaces title/story with the exact deleted placeholders and
+  -- clears image/rejection reason in ONE write (an already-archived
+  -- campaign may be scrubbed in place). Pending/closed/archived owner
+  -- edits are otherwise blocked below, so without this narrow branch
+  -- a self-delete could not remove the creator's own campaign text.
+  -- Goal/end/category/slug/creator must stay untouched.
+  if new.status = 'archived'
+     and new.title = 'Deleted campaign'
+     and new.story = 'This campaign was archived because the creator deleted their account. The personal details in its story and updates were removed.'
+     and new.image_url is null
+     and new.rejection_reason is null
+     and new.slug is not distinct from old.slug
+     and new.creator_id is not distinct from old.creator_id
+     and new.category_id is not distinct from old.category_id
+     and new.goal_amount is not distinct from old.goal_amount
+     and new.end_date is not distinct from old.end_date
+     and new.currency is not distinct from old.currency
+     and new.idempotency_key is not distinct from old.idempotency_key
+     and new.created_at is not distinct from old.created_at then
+    return new;
+  end if;
   if new.creator_id is distinct from old.creator_id
      or new.slug is distinct from old.slug
      or new.currency is distinct from old.currency
@@ -790,6 +812,18 @@ begin
            or trim(regexp_replace(lower(new.supporter_name),
                 '[^a-z0-9]+', ' ', 'g')) ~ '(^| )anonymous( |$)') then
       raise exception 'This name is reserved. Please use your own name.';
+    elsif exists (select 1 from public.campaigns c
+                  join public.profiles cp on cp.id = c.creator_id
+                  where c.id = new.campaign_id
+                    and c.creator_id <> new.user_id
+                    and trim(regexp_replace(lower(new.supporter_name),
+                          '[^a-z0-9]+', ' ', 'g')) <> ''
+                    and trim(regexp_replace(lower(new.supporter_name),
+                          '[^a-z0-9]+', ' ', 'g'))
+                        = trim(regexp_replace(lower(cp.name),
+                          '[^a-z0-9]+', ' ', 'g'))) then
+      -- Loop 202: no borrowing the organizer's exact name for the wall.
+      raise exception 'That is the organizer''s name. Please use your own name.';
     end if;
   end if;
   return new;
@@ -1364,12 +1398,22 @@ create table if not exists public.campaign_reports (
     check (status in ('open','resolved','dismissed')),
   reviewed_by uuid references public.profiles (id) on delete set null,
   reviewed_at timestamptz,
-  created_at timestamptz not null default now(),
-  -- One report per user per campaign (spam guard).
-  unique (reporter_id, campaign_id)
+  created_at timestamptz not null default now()
+  -- Loop 203: no table-wide unique here — see the partial unique
+  -- index below (one OPEN report per user per campaign).
 );
 create index if not exists campaign_reports_status_idx
   on public.campaign_reports (status, created_at desc);
+-- Loop 203 Minor 1: the old unique (reporter_id, campaign_id) meant
+-- a dismissed/resolved report silenced that reporter forever. Drop
+-- it (Postgres default constraint name; drop-if-exists keeps
+-- re-runs safe) and guard only OPEN reports instead, so fresh
+-- abuse after a closed report can be reported again.
+alter table public.campaign_reports
+  drop constraint if exists campaign_reports_reporter_id_campaign_id_key;
+create unique index if not exists campaign_reports_open_unique
+  on public.campaign_reports (reporter_id, campaign_id)
+  where status = 'open';
 alter table public.campaign_reports enable row level security;
 -- Insert: own report, active account, public campaign, never your own.
 drop policy if exists "campaign reports own insert" on public.campaign_reports;
@@ -1407,6 +1451,12 @@ begin
   -- Update: admin only, and only the review fields may change.
   if not public.is_admin() then
     raise exception 'Only an admin can review campaign reports.';
+  end if;
+  -- Loop 203 Note: a closed report is final — no dismiss<->resolve
+  -- flipping at the database level either (service role / direct
+  -- SQL above can still correct a row deliberately).
+  if old.status <> 'open' then
+    raise exception 'This report is already % and cannot be changed.', old.status;
   end if;
   if new.id is distinct from old.id
      or new.campaign_id is distinct from old.campaign_id
@@ -1536,6 +1586,8 @@ declare
   v_email text;
   v_message text;
   v_body text;
+  v_guest boolean := true;
+  v_norm text;
 begin
   v_message := public.strip_invisible_text(coalesce(p_message, ''));
   if public.visible_text_len(v_message) < 10
@@ -1548,6 +1600,7 @@ begin
     select name into v_name from public.profiles where id = auth.uid();
     select email::text into v_email from auth.users where id = auth.uid();
     v_name := coalesce(nullif(trim(v_name), ''), 'Hopevia member');
+    v_guest := false;
   else
     v_name := public.strip_invisible_text(coalesce(p_name, ''));
     v_email := lower(trim(coalesce(p_email, '')));
@@ -1559,13 +1612,30 @@ begin
        or v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then
       raise exception 'Please enter a valid email address so the admin can reply.';
     end if;
+    -- Loop 203 Minor 3: a guest may not sign as the site team —
+    -- same reserved labels as the app guard (Loops 138/202),
+    -- normalised so case/punctuation cannot dodge it. Signed-in
+    -- senders above keep their profile name untouched.
+    v_norm := trim(regexp_replace(lower(v_name), '[^a-z0-9]+', ' ', 'g'));
+    if v_norm in ('anonymous','admin','administrator','moderator',
+                  'support','team','staff','official','system',
+                  'supporter','hopevia','hopevia member','verified',
+                  'deleted user')
+       or (' ' || v_norm || ' ') like '% anonymous %'
+       or replace(v_norm, ' ', '') like '%hopevia%' then
+      raise exception 'This name is reserved. Please use your own name.';
+    end if;
   end if;
   if (select count(*) from public.notifications
       where type = 'contact_message'
         and created_at > now() - interval '1 hour') >= 100 then
     raise exception 'Too many messages right now. Please try again later.';
   end if;
-  v_body := left('From ' || v_name || ' (' || v_email || '): ' || v_message, 1900);
+  -- Loop 203: guest senders are labelled unverified in the admin
+  -- inbox; signed-in senders are identified from their profile.
+  v_body := left('From ' || v_name
+    || case when v_guest then ' (guest, unverified)' else '' end
+    || ' (' || v_email || '): ' || v_message, 1900);
   if exists (select 1 from public.notifications
              where type = 'contact_message' and body = v_body
                and created_at > now() - interval '10 minutes') then
@@ -1613,12 +1683,16 @@ alter table public.admin_audit_log
 alter table public.admin_audit_log
   add constraint admin_audit_log_action_check check (action in
     ('verify','unverify','promote','demote','deactivate',
-     'reactivate','delete','branding_update','hide_message'));
+     'reactivate','delete','branding_update','hide_message',
+     -- Loop 203: refunds (admin/owner labels) + report decisions.
+     'admin_refund','owner_refund',
+     'report_dismiss','report_resolve','report_archive'));
 alter table public.admin_audit_log
   drop constraint if exists admin_audit_log_target_type_check;
 alter table public.admin_audit_log
   add constraint admin_audit_log_target_type_check
-  check (target_type in ('user','site_settings','contribution'));
+  check (target_type in
+    ('user','site_settings','contribution','campaign_report'));
 alter table public.admin_audit_log enable row level security;
 -- Read: active admins only (any admin can see what another did).
 drop policy if exists "admin audit admin read" on public.admin_audit_log;
@@ -1627,9 +1701,20 @@ create policy "admin audit admin read" on public.admin_audit_log
 -- Insert: an active admin, only as themselves — nobody can forge
 -- another admin's name. Branding saves insert via the service-role
 -- key after the server-side admin check (no user token there).
+-- Loop 203: a supporter refunding their OWN contribution also
+-- leaves a row (owner_refund label) — allowed only as themselves,
+-- only for a contribution that is theirs and already refunded,
+-- so the trail cannot be used to invent refunds.
 drop policy if exists "admin audit admin insert" on public.admin_audit_log;
 create policy "admin audit admin insert" on public.admin_audit_log
-  for insert with check (public.is_admin() and actor_id = auth.uid());
+  for insert with check (
+    (public.is_admin() and actor_id = auth.uid())
+    or (actor_id = auth.uid() and action = 'owner_refund'
+        and target_type = 'contribution'
+        and exists (select 1 from public.contributions c
+                    where c.id::text = target_id
+                      and c.user_id = auth.uid()
+                      and c.status = 'refunded')));
 -- No update/delete policy: audit rows cannot be rewritten or erased
 -- through the API.
 

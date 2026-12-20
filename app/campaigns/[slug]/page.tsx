@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import CampaignImage from "@/components/CampaignImage";
+import CampaignTabs from "@/components/CampaignTabs";
 import CampaignUpdates from "@/components/CampaignUpdates";
 import ContributePanel from "@/components/ContributePanel";
 import LinkedText from "@/components/LinkedText";
@@ -12,7 +13,7 @@ import ShareButton from "@/components/ShareButton";
 import ConfigNotice from "@/components/ConfigNotice";
 import { getMode } from "@/lib/config";
 import { getRepository } from "@/lib/data/repository";
-import { daysLeftLabel, formatUSD, supporterLabel } from "@/lib/progress";
+import { daysLeftLabel, formatUSD, percentOf, supporterLabel } from "@/lib/progress";
 import { siteBaseUrl } from "@/lib/site-url";
 import { getBranding } from "@/lib/server/branding";
 import { getCampaignPreview } from "@/lib/server/service";
@@ -56,6 +57,25 @@ export async function generateMetadata({
   };
 }
 
+/** First letter for an initials avatar (code-point safe). */
+const initialOf = (name: string) =>
+  [...name.trim()][0]?.toUpperCase() ?? "?";
+
+/** "2 hours ago" / "Yesterday" / a plain date for older support. */
+function relativeTime(iso: string, now = new Date()): string {
+  const then = new Date(iso).getTime();
+  const minutes = Math.floor((now.getTime() - then) / 60_000);
+  if (!Number.isFinite(minutes) || minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+  const days = Math.floor(hours / 24);
+  if (days === 1) return "Yesterday";
+  if (days < 7) return `${days} days ago`;
+  return new Date(iso).toLocaleDateString("en-US",
+    { month: "long", day: "numeric", year: "numeric" });
+}
+
 export default async function CampaignDetailPage({
   params,
 }: { params: Promise<{ slug: string }> }) {
@@ -74,6 +94,9 @@ export default async function CampaignDetailPage({
   if (!data) notFound();
   const branding = await getBranding();
   const { campaign, recentSupporters, supportersTotal, updates, updatesHasMore } = data;
+  const percent = percentOf(campaign.raised, campaign.goalAmount);
+  const contributable = !preview &&
+    (campaign.status === "live" || campaign.status === "funded");
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
       <Link href="/discover" className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-dark print:hidden">← Back to Discover</Link>
@@ -87,52 +110,59 @@ export default async function CampaignDetailPage({
           for anyone else.
         </p>
       )}
-      <div className="mt-4 grid gap-8 lg:grid-cols-[1.7fr_1fr]">
-        <div className="min-w-0 lg:col-start-1">
+      {/* P5: title + organizer line above the image (mockup 03), so
+          who is asking is clear before the picture, not after it. */}
+      <h1 dir="auto" className="mt-4 break-words [overflow-wrap:anywhere] text-3xl font-bold leading-tight text-heading sm:text-4xl">{campaign.title}</h1>
+      <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-muted">
+        <span aria-hidden="true"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-navy text-sm font-bold text-white">
+          {initialOf(campaign.creatorName)}
+        </span>
+        <span dir="auto" className="min-w-0 break-words [overflow-wrap:anywhere] font-semibold text-ink">{campaign.creatorName}</span>
+        {campaign.creatorVerified && (
+          <span className="rounded-full bg-teal-50 px-2.5 py-1 text-xs font-bold text-teal-dark">
+            ✓ Verified creator
+          </span>
+        )}
+        {campaign.categoryName && <span>· {campaign.categoryName}</span>}
+      </p>
+      {/* Loop 164: title/story/image changed after launch —
+          supporters and admins were notified; the date stays
+          visible here so nobody has to take the edit on trust. */}
+      {campaign.contentEditedAt && (
+        <p className="mt-2 inline-block rounded-full bg-amber-50 px-3 py-1 text-sm font-semibold text-amber-800">
+          ✏️ Edited after launch ·{" "}
+          {new Date(campaign.contentEditedAt).toLocaleDateString("en-US",
+            { month: "long", day: "numeric", year: "numeric" })}
+        </p>
+      )}
+      {/* Loop 178: print-only summary + full URL — the amounts
+          live in ContributePanel (hidden in print), and a paper
+          flyer needs the address written on it. */}
+      <div className="mt-4 hidden rounded-2xl border border-line p-4 print:block">
+        <p className="font-bold text-heading">
+          {formatUSD(campaign.raised)} raised of {formatUSD(campaign.goalAmount)} goal
+          {" · "}{supporterLabel(campaign.supporters)}
+          {" · "}{campaign.status === "funded" ? "Goal reached"
+            : campaign.status === "closed" ? "Closed"
+            : daysLeftLabel(campaign.daysLeft)}
+          {campaign.categoryName ? ` · ${campaign.categoryName}` : ""}
+        </p>
+        <p className="mt-1 break-all text-sm text-muted">
+          Support this campaign: {siteBaseUrl()}/campaigns/{campaign.slug}
+          {" "}(Demo contribution — no real money)
+        </p>
+      </div>
+      <div className="mt-6 grid gap-6 lg:grid-cols-[1.7fr_1fr] lg:gap-8">
+        <div className="order-1 min-w-0 lg:col-start-1 lg:row-start-1">
           <div className="overflow-hidden rounded-2xl border border-line print:border-0">
             <CampaignImage imageUrl={campaign.imageUrl}
               categorySlug={campaign.categorySlug}
               categoryName={campaign.categoryName} alt={campaign.title} large />
           </div>
-          <h1 dir="auto" className="mt-6 break-words [overflow-wrap:anywhere] text-3xl font-bold leading-tight text-heading">{campaign.title}</h1>
-          <p className="mt-2 text-muted">
-            by <span dir="auto" className="font-semibold text-ink">{campaign.creatorName}</span>
-            {campaign.creatorVerified && (
-              <span className="ml-2 rounded-full bg-teal-50 px-2.5 py-1 text-xs font-bold text-teal-dark">
-                ✓ Verified creator
-              </span>
-            )}
-          </p>
-          {/* Loop 164: title/story/image changed after launch —
-              supporters and admins were notified; the date stays
-              visible here so nobody has to take the edit on trust. */}
-          {campaign.contentEditedAt && (
-            <p className="mt-2 inline-block rounded-full bg-amber-50 px-3 py-1 text-sm font-semibold text-amber-800">
-              ✏️ Edited after launch ·{" "}
-              {new Date(campaign.contentEditedAt).toLocaleDateString("en-US",
-                { month: "long", day: "numeric", year: "numeric" })}
-            </p>
-          )}
-          {/* Loop 178: print-only summary + full URL — the amounts
-              live in ContributePanel (hidden in print), and a paper
-              flyer needs the address written on it. */}
-          <div className="mt-4 hidden rounded-2xl border border-line p-4 print:block">
-            <p className="font-bold text-heading">
-              {formatUSD(campaign.raised)} raised of {formatUSD(campaign.goalAmount)} goal
-              {" · "}{supporterLabel(campaign.supporters)}
-              {" · "}{campaign.status === "funded" ? "Goal reached"
-                : campaign.status === "closed" ? "Closed"
-                : daysLeftLabel(campaign.daysLeft)}
-              {campaign.categoryName ? ` · ${campaign.categoryName}` : ""}
-            </p>
-            <p className="mt-1 break-all text-sm text-muted">
-              Support this campaign: {siteBaseUrl()}/campaigns/{campaign.slug}
-              {" "}(Demo contribution — no real money)
-            </p>
-          </div>
-          <p dir="auto" className="mt-3 whitespace-pre-line break-words [overflow-wrap:anywhere] text-lg leading-relaxed text-muted"><LinkedText text={campaign.story} /></p>
         </div>
-        <div className="space-y-4 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
+        <div id="contribute" tabIndex={-1}
+          className="order-2 scroll-mt-24 space-y-4 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
           {/* Allowlist only (Loop 137): never hand the whole campaign
               object to a client component / public payload. */}
           <ContributePanel campaign={{
@@ -143,6 +173,16 @@ export default async function CampaignDetailPage({
             raised: campaign.raised, supporters: campaign.supporters,
             daysLeft: campaign.daysLeft,
           }} />
+          {/* P5 trust line next to the donate panel — honest demo
+              copy only: no guarantee wording, no real-money claim. */}
+          <p className="rounded-2xl border border-line bg-card px-4 py-3 text-sm leading-relaxed text-muted print:hidden">
+            <span className="font-bold text-teal-dark">
+              ✓ Admin-reviewed before going live
+            </span>
+            {campaign.creatorVerified ? " · ✓ Verified creator" : ""}
+            {" "}· Demo contribution in USD — no real money moves. You
+            can refund your own demo contribution from My Contributions.
+          </p>
           {!preview && (
             <>
               <ShareButton title={campaign.title} siteName={branding.siteName} />
@@ -151,56 +191,131 @@ export default async function CampaignDetailPage({
             </>
           )}
         </div>
-        <div className="min-w-0 lg:col-start-1">
-          <section className="rounded-2xl border border-line bg-card p-6" aria-label="Recent supporters">
-            <h2 className="text-xl font-bold text-heading">Recent supporters</h2>
-            {recentSupporters.length === 0 ? (
-              <p className="mt-3 text-muted">{campaign.status === "closed"
-                ? "No supporters."
-                : "No supporters yet — be the first to help."}</p>
-            ) : (
-              <ul className="mt-4 space-y-3">
-                {recentSupporters.map((s) => (
-                  <li key={s.id} className="flex items-start justify-between gap-3">
-                    <span className="min-w-0">
-                      <span dir="auto" className="font-semibold break-words [overflow-wrap:anywhere]">
-                        {s.isAnonymous ? "Anonymous" : s.supporterName}
-                        {s.isOrganizer && !s.isAnonymous && (
-                          <span className="ml-2 rounded-full bg-teal-50 px-2 py-0.5 align-middle text-xs font-bold text-teal-dark">
-                            Organizer
+        <div className="order-3 min-w-0 lg:col-start-1 lg:row-start-2">
+          <CampaignTabs
+            updatesCountLabel={`${updates.length}${updatesHasMore ? "+" : ""}`}
+            supportersCount={campaign.supporters}
+            story={(
+              <>
+                <p dir="auto" className="whitespace-pre-line break-words [overflow-wrap:anywhere] text-lg leading-relaxed text-ink"><LinkedText text={campaign.story} /></p>
+                {/* P5 organizer card (mockup 03). There is no direct
+                    organizer messaging, so Contact goes to the site
+                    contact page — never an invented email/address. */}
+                <section aria-label="Organizer"
+                  className="mt-8 flex flex-wrap items-center gap-4 rounded-2xl border border-line bg-card p-5">
+                  <span aria-hidden="true"
+                    className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-navy text-xl font-bold text-white">
+                    {initialOf(campaign.creatorName)}
+                  </span>
+                  <div className="min-w-0 flex-1 basis-48">
+                    <h2 dir="auto" className="break-words [overflow-wrap:anywhere] text-lg font-bold text-heading">
+                      Organizer: {campaign.creatorName}
+                    </h2>
+                    <p className="mt-0.5 text-sm text-muted">
+                      {campaign.creatorVerified
+                        ? "✓ Verified creator (admin-approved)"
+                        : "Campaign organizer"}
+                      {campaign.categoryName ? ` · ${campaign.categoryName}` : ""}
+                    </p>
+                  </div>
+                  <Link href="/contact"
+                    className="inline-flex min-h-11 shrink-0 items-center rounded-full border-2 border-teal-brand px-6 py-2.5 font-bold text-teal-dark hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-brand print:hidden">
+                    Contact
+                  </Link>
+                </section>
+              </>
+            )}
+            updates={(
+              <CampaignUpdates campaignId={campaign.id} creatorId={campaign.creatorId}
+                initialUpdates={updates} initialHasMore={updatesHasMore}
+                acceptingUpdates={["live", "funded", "closed"].includes(campaign.status)} />
+            )}
+            supporters={(
+              <section aria-label="Recent supporters">
+                <h2 className="text-xl font-bold text-heading">Recent supporters</h2>
+                {recentSupporters.length === 0 ? (
+                  <p className="mt-3 text-muted">{campaign.status === "closed"
+                    ? "No supporters."
+                    : "No supporters yet — be the first to help."}</p>
+                ) : (
+                  <ul className="mt-4 space-y-3">
+                    {recentSupporters.map((s) => {
+                      const displayName = s.isAnonymous ? "Anonymous" : s.supporterName;
+                      return (
+                        <li key={s.id}
+                          className="flex items-start gap-3 rounded-2xl border border-line bg-card p-4">
+                          <span aria-hidden="true"
+                            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-teal-brand font-bold text-white">
+                            {initialOf(displayName)}
                           </span>
-                        )}
-                      </span>
-                      <span className="block break-words [overflow-wrap:anywhere] text-sm text-muted">
-                        {new Date(s.createdAt).toLocaleDateString("en-US",
-                          { month: "long", day: "numeric", year: "numeric" })}
-                        {s.message ? <> · <span dir="auto">“<LinkedText text={s.message} />”</span></> : ""}
-                      </span>
-                      {/* Loop 191: admin/supporter can take a wrong
-                          message off the wall. Anonymous owner id is
-                          never sent to the browser. */}
-                      {s.message && (
-                        <HideSupporterMessage contributionId={s.id}
-                          ownerId={s.isAnonymous ? null : s.userId} />
-                      )}
-                    </span>
-                    <span className="shrink-0 font-bold text-teal-dark">{formatUSD(s.amount)}</span>
-                  </li>
-                ))}
-              </ul>
+                          <span className="min-w-0 flex-1">
+                            <span dir="auto" className="font-semibold break-words [overflow-wrap:anywhere]">
+                              {displayName}
+                              {s.isOrganizer && !s.isAnonymous && (
+                                <span className="ml-2 rounded-full bg-teal-50 px-2 py-0.5 align-middle text-xs font-bold text-teal-dark">
+                                  Organizer
+                                </span>
+                              )}
+                            </span>
+                            <span className="block break-words [overflow-wrap:anywhere] text-sm text-muted">
+                              <time dateTime={s.createdAt}
+                                title={new Date(s.createdAt).toLocaleDateString("en-US",
+                                  { month: "long", day: "numeric", year: "numeric" })}>
+                                {relativeTime(s.createdAt)}
+                              </time>
+                              {s.message ? <> · <span dir="auto">“<LinkedText text={s.message} />”</span></> : ""}
+                            </span>
+                            {/* Loop 191: admin/supporter can take a wrong
+                                message off the wall. Anonymous owner id is
+                                never sent to the browser. */}
+                            {s.message && (
+                              <HideSupporterMessage contributionId={s.id}
+                                ownerId={s.isAnonymous ? null : s.userId} />
+                            )}
+                          </span>
+                          <span className="shrink-0 font-bold text-teal-dark">{formatUSD(s.amount)}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                {supportersTotal > recentSupporters.length && (
+                  <p className="mt-3 text-sm text-muted">
+                    {`Showing the latest ${recentSupporters.length} of ${supportersTotal} contributions.`}
+                  </p>
+                )}
+              </section>
             )}
-            {supportersTotal > recentSupporters.length && (
-              <p className="mt-3 text-sm text-muted">
-                {`Showing the latest ${recentSupporters.length} of ${supportersTotal} contributions.`}
-              </p>
-            )}
-          </section>
-
-          <CampaignUpdates campaignId={campaign.id} creatorId={campaign.creatorId}
-            initialUpdates={updates} initialHasMore={updatesHasMore}
-            acceptingUpdates={["live", "funded", "closed"].includes(campaign.status)} />
+          />
         </div>
       </div>
+      {/* P2 mobile sticky Contribute bar: raised + % always in reach
+          while reading the story; tapping scrolls to the panel. It
+          sits directly above the fixed MobileNav (69px + safe area)
+          so neither bar covers the other, and the spacer below keeps
+          the footer clear of it at the end of the scroll. */}
+      {contributable && (
+        <>
+          <div aria-hidden="true" className="h-20 lg:hidden print:hidden" />
+          <div className="fixed inset-x-0 bottom-[calc(4.3125rem+env(safe-area-inset-bottom))] z-40 border-t border-line bg-card pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] shadow-[0_-4px_16px_rgba(13,42,67,0.12)] lg:hidden print:hidden">
+            <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
+              <p className="min-w-0 flex-1">
+                <span className="block truncate font-bold text-heading">
+                  {formatUSD(campaign.raised)} raised
+                </span>
+                <span className="block truncate text-sm text-muted">
+                  {percent}% of {formatUSD(campaign.goalAmount)} · USD demo
+                </span>
+              </p>
+              <a href="#contribute"
+                aria-label="Contribute to this campaign (demo contribution in USD, no real money)"
+                className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-teal-brand px-6 py-3 font-bold text-white hover:bg-teal-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-brand">
+                Contribute
+              </a>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

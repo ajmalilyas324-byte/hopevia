@@ -2059,7 +2059,8 @@ r = await admin(`/api/admin/campaign-reports/${report162.id}`,
 check("Loop162 admin dismiss -> 200", r.status === 200, `got ${r.status}`);
 r = await admin(`/api/admin/campaign-reports/${report162.id}`,
   { method: "POST", body: JSON.stringify({ action: "dismiss" }) });
-check("Loop162 dismiss again -> 400", r.status === 400, `got ${r.status}`);
+check("Loop162 dismiss again -> 409 (Loop203 closed report is final)",
+  r.status === 409, `got ${r.status}`);
 r = await admin("/api/admin/campaign-reports");
 check("Loop162 report now dismissed in admin list",
   (r.body.reports ?? []).find((x) => x.id === report162.id)?.status === "dismissed");
@@ -3833,6 +3834,369 @@ check("Loop170 schema self-verify guard present",
     config.includes("export function serviceRoleKey()") &&
     !read("../lib/server/service.ts")
       .includes("process.env.SUPABASE_SERVICE_ROLE_KEY"));
+}
+
+// --- Loop 202: supporter wall name cannot impersonate ---
+// Reserved/invisible names were fixed in Loop 138/139 (reviewer copy
+// predated them); the residual gap was borrowing the organizer's
+// exact name. All of the report's examples are pinned here.
+{
+  const { c: giver202 } = await signup("Ordinary Person202",
+    `loop202-${stamp}@example.com`);
+  // A live campaign (earlier loops archive some seed campaigns) and
+  // its organizer's public name, read off the detail page.
+  const disc202 = await client()("/discover?status=live");
+  const slug202 = disc202.text.match(/\/campaigns\/([a-z0-9-]+)/)[1];
+  const detail202 = await client()(`/campaigns/${slug202}`);
+  const creator202 = detail202.text.match(
+    /Organizer: (?:<!-- -->)?([^<]+)</)[1].trim();
+  const give = (body) => giver202(
+    `/api/campaigns/by-slug/${slug202}/contribute`,
+    { method: "POST", body: JSON.stringify(body) });
+  let rr = await give({ amount: 1, supporterName: "Hopevia Admin" });
+  check("Loop202 supporterName 'Hopevia Admin' -> 400 reserved",
+    rr.status === 400, `status=${rr.status}`);
+  rr = await give({ amount: 1, supporterName: "Anonymous",
+    isAnonymous: false });
+  check("Loop202 named 'Anonymous' -> 400 reserved",
+    rr.status === 400, `status=${rr.status}`);
+  rr = await give({ amount: 1, supporterName: creator202 });
+  check("Loop202 organizer's exact name -> 400",
+    rr.status === 400 && /organizer/.test(rr.body?.error ?? ""),
+    `status=${rr.status} creator=${creator202} ${JSON.stringify(rr.body)}`);
+  rr = await give({ amount: 1,
+    supporterName: creator202.toLowerCase().replace(/ /g, "-") });
+  check("Loop202 organizer name punctuation variant -> 400",
+    rr.status === 400, `status=${rr.status}`);
+  rr = await give({ amount: 1, supporterName: `${creator202} Jr` });
+  check("Loop202 distinct name still allowed -> 200",
+    rr.status === 200, `status=${rr.status}`);
+  rr = await give({ amount: 1,
+    supporterName: "Ordinary\u202e Person202" });
+  check("Loop202 bidi character stripped from supporter name",
+    rr.status === 200, `status=${rr.status}`);
+  rr = await give({ amount: 1, supporterName: "\u200b\u200b" });
+  check("Loop202 zero-width-only name falls back to profile -> 200",
+    rr.status === 200, `status=${rr.status}`);
+  const mine202 = await giver202("/api/contributions/mine");
+  const names202 = (mine202.body.contributions ?? mine202.body.items ?? [])
+    .map((x) => x.supporterName);
+  check("Loop202 wall names clean (no bidi, no blank, no organizer)",
+    names202.includes("Ordinary Person202") &&
+    !names202.some((n) => !n.trim() || n.includes("\u202e") ||
+      n === creator202 || n === "Hopevia Admin"),
+    JSON.stringify(names202));
+  const { readFileSync } = await import("node:fs");
+  const schema202 = readFileSync(
+    new URL("../supabase/schema.sql", import.meta.url), "utf8");
+  check("Loop202 schema trigger blocks organizer-name borrowing",
+    schema202.includes("Loop 202: no borrowing the organizer"));
+}
+
+
+// --- Loop 203: report re-open after close, refund/report audit,
+// contact reserved guest name, closed report is final ---
+{
+  const { c: creator203 } = await signup("Creator203", `creator203-${stamp}@example.com`);
+  let rr = await creator203("/api/campaigns", { method: "POST",
+    body: JSON.stringify({ ...campaignBody(
+      { title: `Loop203 reports ${stamp}`, goalAmount: 500 }), action: "submit" }) });
+  const camp203 = rr.body.campaign;
+  await admin(`/api/admin/campaigns/${camp203.id}`, { method: "POST",
+    body: JSON.stringify({ action: "approve" }) });
+  const { c: reporter203 } = await signup("Reporter203", `reporter203-${stamp}@example.com`);
+  const report203 = (detail) => reporter203(
+    `/api/campaigns/by-slug/${camp203.slug}/report`,
+    { method: "POST", body: JSON.stringify({ reason: "fraud", detail }) });
+  // The report route returns only a message; ids come from the
+  // admin queue (the one open report for this campaign).
+  const openRep203 = async () => {
+    const list = await admin("/api/admin/campaign-reports");
+    return (list.body.reports ?? []).find(
+      (x) => x.campaignSlug === camp203.slug && x.status === "open");
+  };
+  rr = await report203("first report 203");
+  check("Loop203 report -> 201", rr.status === 201, `got ${rr.status}`);
+  const rep203a = await openRep203();
+  rr = await report203("duplicate while open 203");
+  check("Loop203 duplicate OPEN report -> 409, message says open",
+    rr.status === 409 && /open report/.test(rr.body?.error ?? ""),
+    `got ${rr.status} ${JSON.stringify(rr.body)}`);
+  const act203 = (id, action) => admin(`/api/admin/campaign-reports/${id}`,
+    { method: "POST", body: JSON.stringify({ action }) });
+  rr = await act203(rep203a.id, "dismiss");
+  check("Loop203 admin dismiss -> 200", rr.status === 200, `got ${rr.status}`);
+  rr = await act203(rep203a.id, "resolve");
+  check("Loop203 dismissed -> resolve flip -> 409",
+    rr.status === 409 && /already dismissed/.test(rr.body?.error ?? ""),
+    `got ${rr.status} ${JSON.stringify(rr.body)}`);
+  rr = await act203(rep203a.id, "archive");
+  check("Loop203 archive via closed report -> 409 (campaign untouched)",
+    rr.status === 409, `got ${rr.status}`);
+  rr = await report203("new abuse after dismiss 203");
+  check("Loop203 re-report after dismiss -> 201",
+    rr.status === 201, `got ${rr.status} ${JSON.stringify(rr.body)}`);
+  const rep203b = await openRep203();
+  rr = await act203(rep203b.id, "resolve");
+  check("Loop203 admin resolve -> 200", rr.status === 200, `got ${rr.status}`);
+  rr = await act203(rep203b.id, "dismiss");
+  check("Loop203 resolved -> dismiss flip -> 409", rr.status === 409,
+    `got ${rr.status}`);
+  rr = await report203("new abuse after resolve 203");
+  check("Loop203 re-report after resolve -> 201", rr.status === 201,
+    `got ${rr.status} ${JSON.stringify(rr.body)}`);
+  const rep203c = await openRep203();
+  rr = await act203(rep203c.id, "archive");
+  check("Loop203 archive via open report -> 200", rr.status === 200,
+    `got ${rr.status} ${JSON.stringify(rr.body)}`);
+
+  // Refund audit: admin refund + owner refund, separate labels.
+  const { c: creator203b } = await signup("Creator203b", `creator203b-${stamp}@example.com`);
+  rr = await creator203b("/api/campaigns", { method: "POST",
+    body: JSON.stringify({ ...campaignBody(
+      { title: `Loop203 refund audit ${stamp}`, goalAmount: 500 }), action: "submit" }) });
+  const camp203b = rr.body.campaign;
+  await admin(`/api/admin/campaigns/${camp203b.id}`, { method: "POST",
+    body: JSON.stringify({ action: "approve" }) });
+  const { c: giver203 } = await signup("Giver203", `giver203-${stamp}@example.com`);
+  rr = await giver203(`/api/campaigns/by-slug/${camp203b.slug}/contribute`,
+    { method: "POST", body: JSON.stringify({ amount: 17 }) });
+  const gift203a = rr.body.contribution;
+  rr = await admin(`/api/contributions/${gift203a.id}/refund`,
+    { method: "POST", body: JSON.stringify({}) });
+  check("Loop203 admin refund -> 200", rr.status === 200, `got ${rr.status}`);
+  rr = await giver203(`/api/campaigns/by-slug/${camp203b.slug}/contribute`,
+    { method: "POST", body: JSON.stringify({ amount: 9 }) });
+  const gift203b = rr.body.contribution;
+  rr = await giver203(`/api/contributions/${gift203b.id}/refund`,
+    { method: "POST", body: JSON.stringify({}) });
+  check("Loop203 owner refund -> 200", rr.status === 200, `got ${rr.status}`);
+
+  rr = await admin("/api/admin/activity?limit=200");
+  const acts203 = rr.body.items ?? [];
+  const has203 = (action, targetId) =>
+    acts203.some((e) => e.action === action && e.targetId === targetId);
+  check("Loop203 audit: report_dismiss entry",
+    has203("report_dismiss", rep203a.id), JSON.stringify(acts203.slice(0, 3)));
+  check("Loop203 audit: report_resolve entry",
+    has203("report_resolve", rep203b.id));
+  check("Loop203 audit: report_archive entry",
+    has203("report_archive", rep203c.id));
+  const adminRefund203 = acts203.find(
+    (e) => e.action === "admin_refund" && e.targetId === gift203a.id);
+  check("Loop203 audit: admin_refund entry with $17 + campaign",
+    Boolean(adminRefund203) && adminRefund203.detail.includes("$17")
+      && adminRefund203.targetLabel.includes("Loop203 refund audit"),
+    JSON.stringify(adminRefund203));
+  const ownerRefund203 = acts203.find(
+    (e) => e.action === "owner_refund" && e.targetId === gift203b.id);
+  check("Loop203 audit: owner_refund entry (separate label) with $9",
+    Boolean(ownerRefund203) && ownerRefund203.detail.includes("$9"),
+    JSON.stringify(ownerRefund203));
+
+  // Contact: guest reserved names blocked, normal guest labelled.
+  const guest203 = (name, email) => client()("/api/contact",
+    { method: "POST", headers: { "x-forwarded-for": "10.203.0.1" },
+      body: JSON.stringify({ name, email,
+        message: "Hello, I need help with my account 203." }) });
+  for (const badName of ["Hopevia Admin", "Anonymous", "Admin", "hopevia-admin"]) {
+    rr = await guest203(badName, `guest203-${stamp}@example.com`);
+    check(`Loop203 guest contact name '${badName}' -> 400 reserved`,
+      rr.status === 400 && /reserved/.test(rr.body?.error ?? ""),
+      `got ${rr.status} ${JSON.stringify(rr.body)}`);
+  }
+  rr = await guest203("Ordinary Guest203", `guest203-${stamp}@example.com`);
+  check("Loop203 guest contact normal name -> 200", rr.status === 200,
+    `got ${rr.status} ${JSON.stringify(rr.body)}`);
+  rr = await admin("/api/notifications");
+  check("Loop203 admin notice labels guest unverified",
+    (rr.body.items ?? []).some((n) => n.type === "contact_message"
+      && n.body.includes("Ordinary Guest203 (guest, unverified)")),
+    JSON.stringify((rr.body.items ?? []).slice(0, 2)));
+  rr = await reporter203("/api/contact", { method: "POST",
+    body: JSON.stringify({ name: "Hopevia Admin",
+      message: "Signed-in hello from Reporter203." }) });
+  check("Loop203 signed-in contact keeps profile name -> 200",
+    rr.status === 200, `got ${rr.status} ${JSON.stringify(rr.body)}`);
+
+  const { readFileSync } = await import("node:fs");
+  const schema203 = readFileSync(
+    new URL("../supabase/schema.sql", import.meta.url), "utf8");
+  check("Loop203 schema partial unique index where status='open'",
+    schema203.includes("campaign_reports_open_unique")
+      && schema203.includes("where status = 'open'")
+      && schema203.includes(
+        "drop constraint if exists campaign_reports_reporter_id_campaign_id_key"));
+  check("Loop203 schema audit actions + campaign_report target widened",
+    schema203.includes("'admin_refund','owner_refund'")
+      && schema203.includes("'report_dismiss','report_resolve','report_archive'")
+      && schema203.includes("'campaign_report'"));
+  check("Loop203 schema closed-report guard + contact reserved guard",
+    schema203.includes("Loop 203 Note: a closed report is final")
+      && schema203.includes("Loop 203 Minor 3: a guest may not sign"));
+}
+
+
+// --- Loop 204: export completeness + delete scrubs campaign text ---
+{
+  const { c: creator204 } = await signup("Creator204",
+    `creator204-${stamp}@example.com`);
+  let rr = await creator204("/api/campaigns", { method: "POST",
+    body: JSON.stringify({ ...campaignBody({
+      title: `Loop204 personal ${stamp}`,
+      story: `Call me on 0300-2042042 for details. ${story}` }),
+      action: "submit" }) });
+  const camp204 = rr.body.campaign;
+  await admin(`/api/admin/campaigns/${camp204.id}`, { method: "POST",
+    body: JSON.stringify({ action: "approve" }) });
+  rr = await creator204(`/api/campaigns/${camp204.id}/updates`,
+    { method: "POST", body: JSON.stringify({
+      title: "Progress 204",
+      body: "Phone update 0300-2042042 please call." }) });
+  check("Loop204 owner posts update with personal text",
+    rr.status === 201, `got ${rr.status}`);
+  const { c: giver204 } = await signup("Giver204",
+    `giver204-${stamp}@example.com`);
+  rr = await giver204(`/api/campaigns/by-slug/${camp204.slug}/contribute`,
+    { method: "POST", body: JSON.stringify({ amount: 25 }) });
+  check("Loop204 supporter contributes $25", rr.status === 200,
+    JSON.stringify(rr.body));
+  // Creator files a report on someone else's campaign.
+  rr = await creator204(
+    "/api/campaigns/by-slug/clean-water-wells/report",
+    { method: "POST", body: JSON.stringify({
+      reason: "spam", detail: "my filed report 204" }) });
+  check("Loop204 creator files report -> 201", rr.status === 201,
+    `got ${rr.status} ${JSON.stringify(rr.body)}`);
+  rr = await creator204("/api/me/export");
+  check("Loop204 export includes campaign updates",
+    rr.status === 200
+      && (rr.body.campaignUpdates ?? []).some(
+        (u) => u.body.includes("0300-2042042")
+          && u.campaignId === camp204.id),
+    JSON.stringify(Object.keys(rr.body ?? {})));
+  check("Loop204 export includes filed reports + truncated flag",
+    (rr.body.filedReports ?? []).some(
+      (x) => x.detail === "my filed report 204")
+      && rr.body.notificationsTruncated === false
+      && /campaign updates/.test(rr.body.note ?? ""),
+    JSON.stringify(rr.body.filedReports ?? null));
+  rr = await creator204("/api/me/delete", { method: "POST",
+    body: JSON.stringify({ currentPassword: "hopevia-test-123",
+      confirm: "DELETE" }) });
+  check("Loop204 delete -> 200, message says stories/updates removed",
+    rr.status === 200 && /stories and updates were removed/
+      .test(rr.body.message ?? ""), JSON.stringify(rr.body));
+  rr = await admin(`/api/campaigns/${camp204.id}`);
+  const campAfter204 = rr.body.campaign ?? rr.body;
+  check("Loop204 admin view: title/story scrubbed, archived, goal kept",
+    campAfter204.title === "Deleted campaign"
+      && !JSON.stringify(campAfter204).includes("0300-2042042")
+      && campAfter204.status === "archived"
+      && Number(campAfter204.goalAmount) === 500,
+    JSON.stringify(campAfter204).slice(0, 300));
+  rr = await admin(`/api/campaigns/${camp204.id}/updates`);
+  check("Loop204 admin view: updates deleted, phone gone",
+    rr.status === 200 && (rr.body.updates ?? []).length === 0
+      && !JSON.stringify(rr.body).includes("0300-2042042"),
+    `got ${rr.status} ${JSON.stringify(rr.body).slice(0, 200)}`);
+  rr = await giver204("/api/contributions/mine");
+  const kept204 = (rr.body.items ?? []).find((i) => i.amount === 25);
+  check("Loop204 supporter $25 record kept after creator delete",
+    Boolean(kept204) && kept204.campaignStatus === "archived",
+    JSON.stringify(rr.body).slice(0, 300));
+  rr = await giver204("/api/notifications");
+  check("Loop204 supporter archive notice has no old campaign title",
+    (rr.body.items ?? []).some((n) => n.type === "campaign_archived"
+      && !n.body.includes(`Loop204 personal ${stamp}`)),
+    JSON.stringify((rr.body.items ?? []).slice(0, 2)));
+  const { readFileSync } = await import("node:fs");
+  const schema204 = readFileSync(
+    new URL("../supabase/schema.sql", import.meta.url), "utf8");
+  check("Loop204 schema scrub-archive guard exception present",
+    schema204.includes("Loop 204: account-deletion scrub")
+      && schema204.includes("new.title = 'Deleted campaign'"));
+}
+
+{
+  // --- Loop 205: password recovery hardening ---
+  // Note 1: confirm password is required server-side. These run
+  // before the demo-mode refusal, so they are fully testable here.
+  const guest205 = client();
+  let rr = await guest205("/api/auth/reset", { method: "POST",
+    body: JSON.stringify({ accessToken: "bogus-token",
+      password: "brand-new-pass-205" }) });
+  check("Loop205 reset without confirm password -> 400 confirm required",
+    rr.status === 400 && /confirm/i.test(rr.body.error ?? ""),
+    `got ${rr.status} ${JSON.stringify(rr.body)}`);
+  rr = await guest205("/api/auth/reset", { method: "POST",
+    body: JSON.stringify({ accessToken: "bogus-token",
+      password: "brand-new-pass-205", confirmPassword: "" }) });
+  check("Loop205 reset with empty confirm password -> 400 confirm required",
+    rr.status === 400 && /confirm/i.test(rr.body.error ?? ""),
+    `got ${rr.status} ${JSON.stringify(rr.body)}`);
+  rr = await guest205("/api/auth/reset", { method: "POST",
+    body: JSON.stringify({ accessToken: "bogus-token",
+      password: "brand-new-pass-205", confirmPassword: "different-pass-205" }) });
+  check("Loop205 reset with mismatched confirm -> 400 mismatch",
+    rr.status === 400 && /do not match/.test(rr.body.error ?? ""),
+    `got ${rr.status} ${JSON.stringify(rr.body)}`);
+  rr = await guest205("/api/auth/reset", { method: "POST",
+    body: JSON.stringify({ accessToken: "bogus-token",
+      password: "brand-new-pass-205", confirmPassword: "brand-new-pass-205" }) });
+  check("Loop205 reset with matching confirm passes confirm gate (demo 400)",
+    rr.status === 400 && /demo mode/.test(rr.body.error ?? ""),
+    `got ${rr.status} ${JSON.stringify(rr.body)}`);
+
+  const { readFileSync } = await import("node:fs");
+  const service205 = readFileSync(
+    new URL("../lib/server/service.ts", import.meta.url), "utf8");
+  // Minor 1: demo mode has no real Supabase recovery tokens, so the
+  // amr gate itself cannot run end-to-end here — assert the gate's
+  // shape in source (live proof needs a real reset email post-deploy).
+  check("Loop205 reset requires recovery amr (otp/recovery, no password)",
+    service205.includes("function isRecoveryToken")
+      && service205.includes('methods.includes("otp")')
+      && service205.includes('methods.includes("recovery")')
+      && service205.includes('!methods.includes("password")'));
+  check("Loop205 amr gate handles object and string entries, fails closed",
+    service205.includes('typeof entry === "string"')
+      && service205.includes("catch {\n    return false;"));
+  check("Loop205 amr checked only after Supabase validates the token",
+    service205.includes("if (!who.ok || !isRecoveryToken(accessToken))"));
+
+  const recovery205 = readFileSync(
+    new URL("../components/PasswordRecovery.tsx", import.meta.url), "utf8");
+  // Minor 2: the hash error text is never rendered verbatim; only
+  // known Supabase error codes map to our own wording.
+  check("Loop205 reset page never reads error_description from hash",
+    !recovery205.includes('hash.get("error_description")'));
+  check("Loop205 reset page whitelists known Supabase error codes",
+    recovery205.includes("otp_expired") && recovery205.includes("access_denied")
+      && recovery205.includes("knownErrors[errorCode]"));
+  check("Loop205 reset page checks hash type=recovery when present",
+    recovery205.includes('type === "recovery"'));
+
+  // --- Loop 206: confirms on irreversible admin actions ---
+  // UI confirms cannot be clicked in this API suite; source-assert
+  // their presence and wording, following the existing style.
+  const reports206 = readFileSync(
+    new URL("../app/admin/campaign-reports/page.tsx", import.meta.url), "utf8");
+  check("Loop206 reports page archive asks confirm (name + cannot be brought back)",
+    reports206.includes("cannot be brought back")
+      && reports206.includes("Archive “${r.campaignTitle}”?"));
+  check("Loop206 reports page dismiss asks confirm (reporter cannot re-report)",
+    reports206.includes("will not be able to report this campaign again")
+      && reports206.includes("Dismiss the report about “${r.campaignTitle}”?"));
+  check("Loop206 reports page archive/dismiss no longer one-click",
+    !reports206.includes('onClick={() => void reportAction(r.id, "archive")}')
+      && !reports206.includes('onClick={() => void reportAction(r.id, "dismiss")}')
+      && (reports206.match(/window\.confirm/g) ?? []).length >= 2);
+  const admin206 = readFileSync(
+    new URL("../app/admin/page.tsx", import.meta.url), "utf8");
+  check("Loop206 admin Approve asks light confirm with campaign name",
+    admin206.includes('action === "approve"')
+      && admin206.includes("Approve “${c.title}”? It will go live"));
 }
 
 console.log(`\nLoop functional: ${passed} passed, ${failed} failed`);

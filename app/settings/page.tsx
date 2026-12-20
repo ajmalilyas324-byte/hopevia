@@ -103,7 +103,8 @@ export default function SettingsPage() {
   async function deleteAccount(e: React.FormEvent) {
     e.preventDefault();
     if (!window.confirm(
-      "Delete your account for good? Your name and messages are removed, " +
+      "Delete your account for good? Your name, messages, campaign " +
+      "stories and updates are removed, " +
       "draft campaigns deleted and other campaigns archived. " +
       "This cannot be undone.")) return;
     setBusy("delete"); setError(""); setNotice("");
@@ -272,7 +273,8 @@ export default function SettingsPage() {
         <h2 className="text-xl font-bold text-heading">Your data</h2>
         <p className="mt-1 text-sm text-muted">
           Download everything stored about you — profile, campaigns,
-          contributions and notifications — as one JSON file. See the{" "}
+          campaign updates, contributions, reports you filed and
+          notifications — as one JSON file. See the{" "}
           <Link href="/privacy" className="font-bold text-teal-dark">Privacy page</Link>{" "}
           for what is stored and what other people can see.
         </p>
@@ -287,9 +289,10 @@ export default function SettingsPage() {
         <h2 className="text-xl font-bold text-red-700">Delete my account</h2>
         <p className="mt-1 text-sm text-muted">
           This cannot be undone. Your name becomes &ldquo;Deleted
-          user&rdquo;, your supporter messages are removed, draft
-          campaigns are deleted and your other campaigns are archived
-          (supporters keep their contribution records and totals).
+          user&rdquo;, your supporter messages, campaign stories and
+          campaign updates are removed, draft campaigns are deleted
+          and your other campaigns are archived (supporters keep
+          their contribution records and totals).
           Enter your password and type DELETE to confirm.
         </p>
         <form onSubmit={deleteAccount} className="mt-4 space-y-4">

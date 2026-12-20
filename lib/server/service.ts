@@ -16,7 +16,8 @@ import {
 import {
   cleanSingleLineText, cleanVisibleText, exceedsCharLimit, safeImageUrl, slugify,
   truncateCodePoints, validateCampaignInput, validatePasswordChange,
-  validateProfileName, isReservedDisplayName, validateUpdateInput,
+  validateProfileName, isReservedDisplayName, normalizeDisplayName,
+  validateUpdateInput,
   visibleLength, weakPasswordError, isValidEmail, normalizeEmail,
   foldSearchText,
   type CampaignInput,
@@ -61,6 +62,16 @@ const fail = (status: number, message: string): never => {
 /** Loop 161: label left behind by a deleted (anonymised) account.
  * Reserved as a display name so only the delete flow can set it. */
 export const DELETED_USER_NAME = "Deleted user";
+/* Loop 204: account deletion also scrubs the creator's own campaign
+ * text. The archived record keeps amounts/dates/status (supporters'
+ * totals never move) but the title/story/image/rejection reason and
+ * every campaign update are removed, so personal text (a phone number
+ * in an update) does not stay visible to admins forever. The story
+ * placeholder stays over the 40-character schema minimum. */
+export const DELETED_CAMPAIGN_TITLE = "Deleted campaign";
+export const DELETED_CAMPAIGN_STORY =
+  "This campaign was archived because the creator deleted their " +
+  "account. The personal details in its story and updates were removed.";
 
 /* Loop 129: optimistic concurrency. An edit form opened in two tabs /
    devices must not silently overwrite the newer save with its stale
@@ -384,10 +395,53 @@ export async function resendConfirmation(
   return { message: RESEND_GENERIC };
 }
 
+/**
+ * Loop 205 Minor 1: is this access token from a recovery/magic-link
+ * verification, rather than an ordinary password login? Supabase
+ * (GoTrue) stamps the JWT `amr` claim with how the session was
+ * established: a password sign-in carries method "password", while a
+ * session minted by verifying an emailed one-time link (recovery /
+ * magic link) carries method "otp" (some versions label it
+ * "recovery"). Entries are { method, timestamp } objects; older
+ * tokens may use plain strings — both shapes are handled.
+ *
+ * This is only ever called AFTER Supabase itself has validated the
+ * token (GET /auth/v1/user), so decoding the payload here is not
+ * trusting an unverified token — it only distinguishes *which kind*
+ * of already-valid session it is. Without this gate, any live
+ * session token could reset the password with no current-password
+ * check, turning a stolen session into permanent takeover (Settings
+ * password change rightly requires the current password).
+ *
+ * Residual risk: the exact amr labelling is Supabase-version
+ * dependent and demo mode has no real recovery tokens, so this needs
+ * one live proof after deploy (request a real reset email, open the
+ * link, set a new password). If Supabase ever stops stamping amr on
+ * recovery sessions, resets fail closed with the generic message
+ * below rather than opening up — visible immediately, not silent.
+ */
+function isRecoveryToken(accessToken: string): boolean {
+  try {
+    const payload = accessToken.split(".")[1] ?? "";
+    const claims = JSON.parse(
+      Buffer.from(payload, "base64url").toString("utf8")) as Row;
+    const amr = Array.isArray(claims.amr) ? claims.amr : [];
+    const methods = amr.map((entry) =>
+      typeof entry === "string" ? entry
+      : str((entry as Row | null)?.method)).filter(Boolean);
+    return (methods.includes("otp") || methods.includes("recovery"))
+      && !methods.includes("password");
+  } catch {
+    return false;
+  }
+}
+
 /** Set a new password from the emailed recovery link's access token.
- * The token is verified against Supabase Auth (never trusted as-is),
- * the new password passes the same strength rules as signup, and all
- * sessions — the recovery token included — are revoked afterwards. */
+ * The token is verified against Supabase Auth (never trusted as-is)
+ * AND must be a recovery session, not an ordinary login session
+ * (Loop 205 Minor 1 — see isRecoveryToken). The new password passes
+ * the same strength rules as signup, and all sessions — the recovery
+ * token included — are revoked afterwards. */
 export async function resetPassword(raw: unknown): Promise<{ message: string }> {
   requireConfigured();
   const r = (raw ?? {}) as Record<string, unknown>;
@@ -398,14 +452,18 @@ export async function resetPassword(raw: unknown): Promise<{ message: string }> 
     fail(400, "New password must be at least 8 characters.");
   if (password.length > 72)
     fail(400, "New password is too long (max 72 characters).");
-  if (confirm && confirm !== password)
+  // Loop 205 Note 1: confirmation is required server-side too, not
+  // only in the UI — a mistyped password must never be set silently.
+  if (!confirm)
+    fail(400, "Please confirm the new password.");
+  if (confirm !== password)
     fail(400, "New password and confirmation do not match.");
   if (getMode() === "demo")
     fail(400, "Password reset links do not work in demo mode." + DEMO_RECOVERY_NOTE);
   if (!accessToken || accessToken.length > 4096)
     fail(400, "This reset link is invalid or has expired. Please request a new one.");
   const who = await supabaseFetch("/auth/v1/user", { method: "GET" }, accessToken);
-  if (!who.ok)
+  if (!who.ok || !isRecoveryToken(accessToken))
     fail(400, "This reset link is invalid or has expired. Please request a new one.");
   const email = str(((who.body ?? {}) as Row).email);
   const weak = weakPasswordError(password, email);
@@ -508,15 +566,21 @@ interface Backend {
   updateProfile(id: string, patch: Partial<Profile>): Promise<Profile>;
   listAllContributions(): Promise<Contribution[]>;
   killSessions(userId: string): void;
-  /* Loop 162: campaign reports + contact messages */
-  findCampaignReport(reporterId: string, campaignId: string): Promise<CampaignReport | null>;
+  /* Loop 162: campaign reports + contact messages. Loop 203: only an
+   * OPEN report blocks a new one — after dismiss/resolve the same
+   * user may report fresh abuse. */
+  findOpenCampaignReport(reporterId: string, campaignId: string): Promise<CampaignReport | null>;
+  /** Loop 204: reports this user filed (data export). */
+  listReportsByReporter(reporterId: string): Promise<CampaignReport[]>;
   insertCampaignReport(r: CampaignReport): Promise<CampaignReport>;
   listCampaignReports(): Promise<CampaignReportRow[]>;
   updateCampaignReport(
     id: string, status: CampaignReportStatus, reviewedBy: string,
   ): Promise<CampaignReport | null>;
-  /** Deliver a contact message to every active admin's notifications. */
-  sendContactMessage(name: string, email: string, message: string): Promise<void>;
+  /** Deliver a contact message to every active admin's notifications.
+   * Loop 203: guest senders are labelled "(guest, unverified)". */
+  sendContactMessage(name: string, email: string, message: string,
+    isGuest: boolean): Promise<void>;
   /* Loop 163: contribution refund */
   getContributionById(id: string): Promise<Contribution | null>;
   /** Atomic completed -> refunded; false when it was not completed. */
@@ -706,12 +770,18 @@ class DemoBackend implements Backend {
   }
   async countUsers() { return this.store.users.length; }
   /* Loop 162: campaign reports + contact */
-  async findCampaignReport(reporterId: string, campaignId: string) {
+  async findOpenCampaignReport(reporterId: string, campaignId: string) {
     return this.store.campaignReports.find(
-      (r) => r.reporterId === reporterId && r.campaignId === campaignId) ?? null;
+      (r) => r.reporterId === reporterId && r.campaignId === campaignId
+        && r.status === "open") ?? null;
+  }
+  async listReportsByReporter(reporterId: string) {
+    return this.store.campaignReports
+      .filter((r) => r.reporterId === reporterId)
+      .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
   }
   async insertCampaignReport(r: CampaignReport) {
-    if (await this.findCampaignReport(r.reporterId, r.campaignId))
+    if (await this.findOpenCampaignReport(r.reporterId, r.campaignId))
       fail(409, "duplicate campaign report");
     this.store.campaignReports.push(r);
     return r;
@@ -737,19 +807,22 @@ class DemoBackend implements Backend {
     id: string, status: CampaignReportStatus, reviewedBy: string,
   ) {
     const report = this.store.campaignReports.find((r) => r.id === id);
-    if (!report) return null;
+    // Loop 203 Note: a closed report is final — only an open report
+    // can be dismissed/resolved (no dismiss<->resolve flipping).
+    if (!report || report.status !== "open") return null;
     report.status = status;
     report.reviewedBy = reviewedBy;
     report.reviewedAt = nowIso();
     return report;
   }
-  async sendContactMessage(name: string, email: string, message: string) {
+  async sendContactMessage(name: string, email: string, message: string,
+    isGuest: boolean) {
     for (const adminId of await this.listAdminIds())
       this.store.notifications.push({
         id: newId(), userId: adminId, campaignId: null,
         type: "contact_message", title: "Contact message",
         body: truncateCodePoints(
-          `From ${name} (${email}): ${message}`, 1900),
+          `From ${name}${isGuest ? " (guest, unverified)" : ""} (${email}): ${message}`, 1900),
         isRead: false, createdAt: nowIso(),
       });
   }
@@ -1173,8 +1246,9 @@ class SupabaseBackend implements Backend {
     return rows.length;
   }
   /* Loop 162: campaign reports + contact. RLS (schema.sql): insert
-   * own report on a public campaign that is not yours, unique per
-   * (reporter, campaign); read own/admin; update admin only. */
+   * own report on a public campaign that is not yours, one OPEN
+   * report per (reporter, campaign) (Loop 203 partial unique index);
+   * read own/admin; update admin only. */
   private mapCampaignReport(r: Row): CampaignReport {
     return {
       id: str(r.id), campaignId: str(r.campaign_id),
@@ -1187,11 +1261,18 @@ class SupabaseBackend implements Backend {
       reviewedAt: typeof r.reviewed_at === "string" ? r.reviewed_at : null,
     };
   }
-  async findCampaignReport(reporterId: string, campaignId: string) {
+  async findOpenCampaignReport(reporterId: string, campaignId: string) {
     const rows = await this.rest(
       `campaign_reports?select=*&reporter_id=eq.${encodeURIComponent(reporterId)}` +
-      `&campaign_id=eq.${encodeURIComponent(campaignId)}`) as Row[];
+      `&campaign_id=eq.${encodeURIComponent(campaignId)}&status=eq.open`) as Row[];
     return rows[0] ? this.mapCampaignReport(rows[0]) : null;
+  }
+  async listReportsByReporter(reporterId: string) {
+    // RLS "campaign reports own/admin read": own rows only here.
+    const rows = await this.rest(
+      `campaign_reports?select=*&reporter_id=eq.${encodeURIComponent(reporterId)}` +
+      `&order=created_at.desc`) as Row[];
+    return rows.map((r) => this.mapCampaignReport(r));
   }
   async insertCampaignReport(r: CampaignReport): Promise<CampaignReport> {
     const rows = await this.rest("campaign_reports", {
@@ -1224,8 +1305,10 @@ class SupabaseBackend implements Backend {
   async updateCampaignReport(
     id: string, status: CampaignReportStatus, reviewedBy: string,
   ) {
+    // Loop 203 Note: the status condition makes closing atomic — a
+    // report another admin already closed matches zero rows.
     const rows = await this.rest(
-      `campaign_reports?id=eq.${encodeURIComponent(id)}`, {
+      `campaign_reports?id=eq.${encodeURIComponent(id)}&status=eq.open`, {
       method: "PATCH", headers: { Prefer: "return=representation" },
       body: JSON.stringify({
         status, reviewed_by: reviewedBy, reviewed_at: nowIso(),
@@ -1235,8 +1318,10 @@ class SupabaseBackend implements Backend {
   }
   async sendContactMessage(name: string, email: string, message: string) {
     // Security-definer RPC (schema.sql): guests have no session, so the
-    // function validates the fields and writes one notification per
-    // active admin. Direct notification inserts stay admin-only.
+    // function validates the fields (incl. Loop 203 reserved guest
+    // names), labels guest senders "(guest, unverified)" from the
+    // auth state itself, and writes one notification per active
+    // admin. Direct notification inserts stay admin-only.
     await this.rest("rpc/submit_contact_message", {
       method: "POST",
       body: JSON.stringify({ p_name: name, p_email: email, p_message: message }),
@@ -2200,6 +2285,19 @@ export async function contribute(
       (actor.role !== "admin" ||
        /anonymous/i.test(cleanSupporterName)))
     fail(400, "This name is reserved. Please use your own name, or tick anonymous.");
+  // Loop 202: a supporter must not borrow the organizer's exact name
+  // for the wall — the Organizer badge only marks the real organizer,
+  // so an identical name without it still misleads. Only the explicit
+  // label is checked: someone whose own profile name happens to match
+  // keeps it (the badge tells them apart), and adding an initial or
+  // surname always works.
+  if (!input.isAnonymous && cleanSupporterName &&
+      actor.id !== c.creatorId &&
+      normalizeDisplayName(cleanSupporterName) &&
+      normalizeDisplayName(cleanSupporterName) ===
+        normalizeDisplayName(c.creatorName))
+    fail(400, "That is the organizer's name. Please use your own name " +
+      "(add an initial or surname if you share it), or tick anonymous.");
   // Public name: chosen name, else profile name — but never the email
   // prefix or the generic profile fallback (Live Verify Minor 1).
   const actorName = cleanSingleLineText(actor.name); // Loop 192
@@ -2782,8 +2880,9 @@ export async function adminUserAction(
     return {
       user: { ...t, name: DELETED_USER_NAME, role: "user" as const,
         isVerified: false, verifiedAt: null, isActive: false },
-      message: `${label}'s account has been deleted: name and messages ` +
-        "removed, drafts deleted, other campaigns archived.",
+      message: `${label}'s account has been deleted: name, messages, ` +
+        "campaign stories and updates removed, drafts deleted, " +
+        "other campaigns archived.",
     };
   }
   if (isDeleted)
@@ -2967,7 +3066,9 @@ export async function adminReports(token: string, actor: Profile) {
  * (live/funded/closed — draft/pending/rejected are not public yet and
  * archived is already moderated away). Admins are notified and work
  * the queue at /admin/campaign-reports (dismiss / resolve / archive
- * the campaign). The contact form is public on purpose: a deactivated
+ * the campaign). Loop 203: one OPEN report per user per campaign
+ * (closed reports do not block a fresh one), closed reports are
+ * final, and refund/report decisions join the audit trail. The contact form is public on purpose: a deactivated
  * user cannot sign in, so a signed-in-only form would keep the dead
  * end. Guests give a name + reply email; signed-in senders are
  * identified from their profile. Messages land in admin notifications
@@ -3000,9 +3101,11 @@ export async function reportCampaign(
     typeof r.detail === "string" ? r.detail : "");
   if (exceedsCharLimit(detail, REPORT_DETAIL_MAX))
     fail(400, `Report detail is too long (max ${REPORT_DETAIL_MAX} characters).`);
-  if (await be.findCampaignReport(actor.id, c.id))
-    fail(409, "You have already reported this campaign. " +
-      "An admin will review your first report.");
+  // Loop 203: only an OPEN report blocks — a dismissed/resolved one
+  // does not silence the reporter against fresh abuse.
+  if (await be.findOpenCampaignReport(actor.id, c.id))
+    fail(409, "You already have an open report on this campaign. " +
+      "An admin will review it.");
   const report: CampaignReport = {
     id: newId(), campaignId: c.id, reporterId: actor.id,
     reason: reason as ReportReason, detail: detail || null,
@@ -3013,10 +3116,11 @@ export async function reportCampaign(
   try {
     saved = await be.insertCampaignReport(report);
   } catch (e) {
-    // Unique (reporter, campaign) race: a parallel submit won.
-    if (await be.findCampaignReport(actor.id, c.id))
-      fail(409, "You have already reported this campaign. " +
-        "An admin will review your first report.");
+    // Partial-unique (reporter, campaign where open) race: a
+    // parallel submit won.
+    if (await be.findOpenCampaignReport(actor.id, c.id))
+      fail(409, "You already have an open report on this campaign. " +
+        "An admin will review it.");
     throw e;
   }
   const reasonLabel = REPORT_REASONS.find((x) => x.value === reason)?.label;
@@ -3071,18 +3175,44 @@ export async function adminCampaignReportAction(
   const reports = await be.listCampaignReports();
   const report = reports.find((r) => r.id === reportId);
   if (!report) fail(404, "Report not found.");
+  const rep0 = report!;
+  // Loop 203 Note: a closed report is final. Dismiss/resolve/archive
+  // all act on an OPEN report only — no dismiss<->resolve flipping,
+  // and archiving via a closed report cannot resurrect it. (The
+  // campaign itself can still be archived from the admin campaign
+  // list.) Fresh abuse gets a fresh report from the reporter.
+  if (rep0.status !== "open")
+    fail(409, `This report is already ${rep0.status} and cannot be ` +
+      "changed. If the problem happens again, the reporter can " +
+      "send a new report.");
+  const reasonLabel = REPORT_REASONS.find(
+    (x) => x.value === rep0.reason)?.label ?? rep0.reason;
   if (action === "dismiss" || action === "resolve") {
     const status = action === "dismiss" ? "dismissed" : "resolved";
-    if (report!.status === status)
-      fail(400, `This report is already ${status}.`);
-    await be.updateCampaignReport(reportId, status, actor.id);
+    const updated = await be.updateCampaignReport(reportId, status, actor.id);
+    if (!updated)
+      fail(409, "This report was just closed by another admin. " +
+        "Please refresh to see the latest.");
+    // Loop 203 Minor 2: report decisions join the audit trail.
+    await writeAuditLog(be, actor,
+      action === "dismiss" ? "report_dismiss" : "report_resolve",
+      "campaign_report", rep0.id, rep0.campaignTitle,
+      `Report (${reasonLabel}) by ${rep0.reporterName} on ` +
+      `"${rep0.campaignTitle}" marked ${status}.`);
     return { message: `Report ${status}.` };
   }
   if (action === "archive") {
     // Reuse the existing admin archive path (history + creator and
     // supporter notifications), then close the report as resolved.
-    await adminCampaignAction(token, actor, report!.campaignId, "archive", "");
-    await be.updateCampaignReport(reportId, "resolved", actor.id);
+    await adminCampaignAction(token, actor, rep0.campaignId, "archive", "");
+    const updated = await be.updateCampaignReport(reportId, "resolved", actor.id);
+    if (!updated)
+      fail(409, "The campaign was archived, but this report was " +
+        "just closed by another admin. Please refresh.");
+    await writeAuditLog(be, actor, "report_archive",
+      "campaign_report", rep0.id, rep0.campaignTitle,
+      `Report (${reasonLabel}) by ${rep0.reporterName} on ` +
+      `"${rep0.campaignTitle}": campaign archived and report resolved.`);
     return {
       message: "Campaign archived and report resolved. " +
         "The creator and supporters were notified.",
@@ -3116,13 +3246,19 @@ export async function contactAdmin(
     email = typeof r.email === "string" ? normalizeEmail(r.email) : "";
     if (visibleLength(name) < 2 || exceedsCharLimit(name, 80))
       fail(400, "Please enter your name (2–80 characters).");
+    // Loop 203: a guest may not sign as the site team ("Hopevia
+    // Admin", "Anonymous", ...) — same reserved-name guard as
+    // account/supporter names (Loops 138/202). Signed-in senders
+    // keep their profile name untouched.
+    if (isReservedDisplayName(name))
+      fail(400, "This name is reserved. Please use your own name.");
     if (!isValidEmail(email))
       fail(400, "Please enter a valid email address so the admin can reply.");
   }
   if (recentHits(contactTimes, ip, 3_600_000).length >= CONTACT_MAX_PER_HOUR)
     fail(429, "Too many messages in the last hour. Please wait a little and try again.");
   const be = backend(token ?? "");
-  await be.sendContactMessage(name, email, message);
+  await be.sendContactMessage(name, email, message, !actor);
   const hits = recentHits(contactTimes, ip, 3_600_000);
   hits.push(Date.now());
   contactTimes.set(ip, hits);
@@ -3186,6 +3322,16 @@ export async function refundContribution(
       fail(409, "This contribution has already been refunded.");
     fail(400, "This contribution could not be refunded. Please try again.");
   }
+
+  // Loop 203 Minor 2: money corrections join the audit trail —
+  // admin refund and owner refund under separate labels, with the
+  // amount and campaign. Best-effort like other audit rows.
+  await writeAuditLog(be, actor,
+    isOwner ? "owner_refund" : "admin_refund",
+    "contribution", gift.id, c.title,
+    `${isOwner ? "Supporter refunded their own" : "Admin refunded a"} ` +
+    `$${gift.amount.toLocaleString("en-US")} contribution to ` +
+    `"${c.title}" (demo refund — no real money was returned).`);
 
   const after = withProgress(c, await be.listContributions(c.id));
   let finalStatus = after.status;
@@ -3485,19 +3631,39 @@ export async function changePassword(
 
 export async function exportMyData(token: string, actor: Profile) {
   const be = backend(token);
-  const [campaigns, contributions, notifications] = await Promise.all([
-    be.listMine(actor.id),
-    be.listContributionsByUser(actor.id),
-    be.listNotifications(actor.id, 1000, 0),
-  ]);
+  const [campaigns, contributions, notifications, filedReports] =
+    await Promise.all([
+      be.listMine(actor.id),
+      be.listContributionsByUser(actor.id),
+      // Loop 204 Note: fetch one extra so a cut list is flagged,
+      // never silently truncated at 1000.
+      be.listNotifications(actor.id, 1001, 0),
+      be.listReportsByReporter(actor.id),
+    ]);
+  // Loop 204 Minor 1: the updates the user wrote on their own
+  // campaigns are their data too — export every page of them.
+  const campaignUpdates = [];
+  for (const c of campaigns) {
+    for (let offset = 0; ; offset += 1000) {
+      const page = await be.listUpdates(c.id, 1000, offset);
+      campaignUpdates.push(
+        ...page.map((u) => ({ ...u, campaignTitle: c.title })));
+      if (page.length < 1000) break;
+    }
+  }
   return {
     exportedAt: nowIso(),
-    note: "Your Hopevia data. Contributions are demo/simulated — no real money moved.",
+    note: "Your Hopevia data: profile, campaigns, campaign updates, " +
+      "contributions, reports you filed and notifications. " +
+      "Contributions are demo/simulated — no real money moved.",
     profile: actor,
     campaigns: campaigns.map(publicCampaign),
+    campaignUpdates,
     contributions: contributions.map(
       ({ idempotencyKey: _k, providerIntentId: _p, ...rest }) => rest),
-    notifications,
+    filedReports,
+    notifications: notifications.slice(0, 1000),
+    notificationsTruncated: notifications.length > 1000,
   };
 }
 
@@ -3508,13 +3674,35 @@ async function anonymizeAccount(
   for (const c of campaigns) {
     if (c.status === "draft") {
       await be.deleteCampaign(c.id); // hard delete — locked decision
-    } else if (c.status !== "archived") {
+      continue;
+    }
+    // Loop 204 Minor 2: remove the creator's own campaign text —
+    // every update first, then title/story/image/rejection reason —
+    // so "delete" does not leave personal text readable by admins.
+    // Amounts, dates and status stay: supporters' records and totals
+    // never move. (Schema guard_campaign_update has a matching
+    // narrow exception for exactly this scrub-archive write, which
+    // pending/closed/archived owner edits otherwise cannot make.)
+    for (;;) {
+      const page = await be.listUpdates(c.id, 1000, 0);
+      if (!page.length) break;
+      for (const u of page) await be.deleteUpdate(u.id);
+      if (page.length < 1000) break;
+    }
+    const scrub = {
+      title: DELETED_CAMPAIGN_TITLE, story: DELETED_CAMPAIGN_STORY,
+      imageUrl: null, rejectionReason: null,
+    };
+    if (c.status === "archived") {
+      await be.updateCampaign(c.id, scrub);
+    } else {
       const updated = await transition(be, c, "archived", changedBy,
-        "Account deleted — campaign archived.");
+        "Account deleted — campaign archived.", scrub);
       await notifySupporters(be, updated, "campaign_archived",
         "Campaign archived",
-        `“${c.title}” was archived and no longer accepts ` +
-        "contributions. Your contribution record stays in My Contributions.");
+        "A campaign you supported was archived because its creator " +
+        "deleted their account. It no longer accepts contributions. " +
+        "Your contribution record stays in My Contributions.");
     }
   }
   await be.deleteNotifications(target.id);
@@ -3588,9 +3776,9 @@ export async function deleteMyAccount(
   }
   await anonymizeAccount(be, actor, actor);
   return {
-    message: "Your account has been deleted. Your name and messages " +
-      "were removed, draft campaigns deleted and other campaigns " +
-      "archived. You have been signed out.",
+    message: "Your account has been deleted. Your name, messages, " +
+      "campaign stories and updates were removed, draft campaigns " +
+      "deleted and other campaigns archived. You have been signed out.",
   };
 }
 

@@ -109,7 +109,8 @@ export interface AdminAuditEntry {
   id: string;
   actorId: string; actorLabel: string;
   action: string;
-  targetType: "user" | "site_settings" | "contribution";
+  // Loop 203: campaign_report joins (report dismiss/resolve/archive).
+  targetType: "user" | "site_settings" | "contribution" | "campaign_report";
   targetId: string; targetLabel: string;
   detail: string;
   createdAt: string;

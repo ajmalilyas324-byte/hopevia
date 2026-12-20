@@ -329,7 +329,7 @@ export default function CampaignForm({ existing }: { existing?: Campaign }) {
       </section>
 
       <div className="space-y-4 lg:sticky lg:top-32">
-        <section className="rounded-2xl bg-[#e6f4f2] p-5" aria-label="Live preview">
+        <section className="rounded-2xl border border-line bg-page p-5" aria-label="Live preview">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-lg font-bold text-heading">Live preview</h2>
             {existing && <StatusBadge status={existing.status} />}

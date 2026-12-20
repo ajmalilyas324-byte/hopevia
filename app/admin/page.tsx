@@ -85,6 +85,13 @@ export default function AdminPage() {
   }
 
   async function act(c: CampaignWithProgress, action: "approve" | "reject" | "archive" | "close") {
+    // Loop 206 Note 1: Approve sits beside Reject and puts the
+    // campaign live at once — a light confirm with the name stops a
+    // misclick (Reject already protects itself via the required
+    // reason).
+    if (action === "approve" &&
+        !window.confirm(`Approve “${c.title}”? It will go live and start accepting contributions.`))
+      return;
     if (action === "archive" &&
         !window.confirm(`Archive “${c.title}”? It will stop accepting contributions.`))
       return;
