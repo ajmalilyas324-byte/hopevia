@@ -155,7 +155,7 @@ function MyCampaignsInner() {
                 {c.categoryName} · ends{" "}
                 {new Date(c.endDate).toLocaleDateString("en-US",
                   { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" })}
-                {["live", "funded"].includes(c.status) ? ` · ${daysLeftLabel(c.daysLeft)}` : ""}
+                {["live", "funded"].includes(c.status) ? ` · ${daysLeftLabel(c.daysLeft, c.endDate)}` : ""}
               </p>
               <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-line">
                 <div className="h-full rounded-full bg-teal-brand"

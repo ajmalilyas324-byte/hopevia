@@ -167,6 +167,11 @@ export default function AdminBrandingPage() {
         </p>
         <p className="mt-1 text-sm text-muted">
           Browser tab: {siteName || "Site name"}{tagline ? ` — ${tagline}` : ""}
+          {(siteName + (tagline ? ` — ${tagline}` : "")).length > 60 && (
+            <span className="mt-1 block font-semibold text-amber-700 dark:text-amber-300">
+              ⚠️ This title is long — browser tabs and search results may cut it off. Shorter names display better.
+            </span>
+          )}
         </p>
       </section>
 

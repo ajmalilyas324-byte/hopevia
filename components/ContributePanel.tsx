@@ -109,7 +109,7 @@ export default function ContributePanel({ campaign }: { campaign: PublicCampaign
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold">{supporterLabel(supporters)}</span>
         <span className="font-semibold text-amber-700">
-          {status === "funded" ? "Goal reached" : status === "closed" ? "Closed" : daysLeftLabel(campaign.daysLeft)}
+          {status === "funded" ? "Goal reached" : status === "closed" ? "Closed" : daysLeftLabel(campaign.daysLeft, campaign.endDate)}
         </span>
       </div>
 

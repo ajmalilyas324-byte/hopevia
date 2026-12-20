@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import type { SiteBranding } from "@/lib/branding";
 import { api, fetchMe, notifyAuthChanged, type MeResponse } from "@/lib/client/api";
@@ -8,6 +8,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 
 export default function Header({ branding }: { branding: SiteBranding }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [me, setMe] = useState<MeResponse | null>(null);
   // Loop 186: a logo that fails to load (host down, 404, hotlink
   // block) falls back to the site-name initial box, keyed by src so
@@ -27,11 +28,21 @@ export default function Header({ branding }: { branding: SiteBranding }) {
       router.refresh();
     };
     window.addEventListener("storage", onStorage);
+    // Loop 217: badge freshness — refetch when the tab regains
+    // focus/visibility, not only on mount or auth change.
+    const onVisible = () => { if (document.visibilityState === "visible") refresh(); };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", refresh);
     return () => {
       window.removeEventListener("hopevia-auth-changed", refresh);
       window.removeEventListener("storage", onStorage);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", refresh);
     };
   }, [refresh, router]);
+  // Loop 217: client navigation keeps the header mounted, so the
+  // unread badge went stale until a full reload — refresh per route.
+  useEffect(() => { refresh(); }, [pathname, refresh]);
   async function signOut() {
     await api("/api/auth/logout", { method: "POST" }).catch(() => null);
     notifyAuthChanged();
@@ -80,7 +91,7 @@ export default function Header({ branding }: { branding: SiteBranding }) {
                 <span aria-hidden="true">🔔</span>
                 {me && me.unread > 0 && (
                   <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[11px] font-bold text-white">
-                    {me.unread}
+                    {me.unread > 99 ? "99+" : me.unread}
                   </span>
                 )}
               </Link>

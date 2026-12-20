@@ -135,7 +135,7 @@ export interface CampaignWithProgress extends Campaign {
  * Campaign can never leak into the public payload by accident. */
 export type PublicCampaignPanel = Pick<CampaignWithProgress,
   "slug" | "title" | "creatorId" | "creatorName" | "creatorVerified" |
-  "goalAmount" | "status" | "raised" | "supporters" | "daysLeft">;
+  "goalAmount" | "status" | "raised" | "supporters" | "daysLeft" | "endDate">;
 export type CampaignSort = "newest" | "ending-soon" | "most-funded" | "most-raised" | "most-supporters";
 export interface CampaignQuery {
   search?: string; categorySlug?: string; sort?: CampaignSort;

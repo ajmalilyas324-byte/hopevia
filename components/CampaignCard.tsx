@@ -12,7 +12,7 @@ export default function CampaignCard({ campaign }: { campaign: CampaignWithProgr
   const urgent = campaign.status === "live" && campaign.daysLeft <= 7;
   const timeLabel = campaign.status === "funded" ? "Funded"
     : campaign.status === "closed" ? "Closed"
-    : daysLeftLabel(campaign.daysLeft);
+    : daysLeftLabel(campaign.daysLeft, campaign.endDate);
   return (
     <Link href={`/campaigns/${campaign.slug}`}
       className="block h-full overflow-hidden rounded-2xl border border-line bg-card shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-brand focus-visible:ring-offset-2">

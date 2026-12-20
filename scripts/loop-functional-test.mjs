@@ -4612,5 +4612,28 @@ check("Loop170 schema self-verify guard present",
       && notifPage.includes("account_password_changed"));
 }
 
+// Loop215-217 queued fixes + UIR12 category intro.
+{
+  const { readFileSync } = await import("node:fs");
+  const prog = readFileSync(new URL("../lib/progress.ts", import.meta.url), "utf8");
+  check("Loop216 daysLeftLabel ends-today under 24h",
+    prog.includes("ms < 86_400_000") && prog.includes('"Ends today"'));
+  const hdr = readFileSync(new URL("../components/Header.tsx", import.meta.url), "utf8");
+  check("Loop217 header refreshes badge on route/focus/visibility + 99+ cap",
+    hdr.includes("usePathname") && hdr.includes("visibilitychange")
+      && hdr.includes('"99+"'));
+  const brand = readFileSync(new URL("../app/admin/branding/page.tsx", import.meta.url), "utf8");
+  check("Loop215 branding long-title warning",
+    brand.includes("browser tabs and search results may cut it off"));
+  r = await modOther("/discover?category=education");
+  check("UIR12 category landing heading + intro",
+    r.status === 200 && r.text.includes("Education campaigns")
+      && r.text.includes("help someone keep learning"),
+    `status=${r.status}`);
+  r = await modOther("/discover");
+  check("UIR12 plain discover heading unchanged",
+    r.status === 200 && r.text.includes("Discover campaigns"));
+}
+
 console.log(`\nLoop functional: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -113,11 +113,11 @@ export default function SavedPage() {
                   </p>
                 ) : !Number.isNaN(daysLeft) && daysLeft <= 7 ? (
                   <p className="mt-2 inline-block rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">
-                    ⏳ Ending soon — {daysLeftLabel(daysLeft)}
+                    ⏳ Ending soon — {daysLeftLabel(daysLeft, item.endDate)}
                   </p>
                 ) : !Number.isNaN(daysLeft) ? (
                   <p className="mt-1 text-sm font-semibold text-muted">
-                    {daysLeftLabel(daysLeft)}
+                    {daysLeftLabel(daysLeft, item.endDate)}
                   </p>
                 ) : null}
               </div>

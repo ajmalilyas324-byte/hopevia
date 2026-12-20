@@ -169,7 +169,7 @@ export default async function HomePage({
                   </span>
                   <span className="text-sm text-muted">
                     {supporterLabel(featured.supporters)} ·{" "}
-                    {featured.status === "funded" ? "Funded" : daysLeftLabel(featured.daysLeft)}
+                    {featured.status === "funded" ? "Funded" : daysLeftLabel(featured.daysLeft, featured.endDate)}
                   </span>
                 </div>
                 <Link href={`/campaigns/${featured.slug}`}

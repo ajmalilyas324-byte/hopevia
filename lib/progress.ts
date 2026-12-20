@@ -53,8 +53,16 @@ export const percentOf = (raised: number, goal: number) => {
 export const supporterLabel = (n: number) =>
   `${n.toLocaleString("en-US")} supporter${n === 1 ? "" : "s"}`;
 /** "Ends today" / "1 day left" / "2 days left" — never "1 days left" (Loop 120). */
-export const daysLeftLabel = (n: number) =>
-  n <= 0 ? "Ends today" : n === 1 ? "1 day left" : `${n} days left`;
+export const daysLeftLabel = (n: number, endDate?: string) => {
+  // Loop 216: ceil daysLeft is 1 for the whole final day, so a live
+  // campaign never showed "Ends today". With the end date known,
+  // under 24 hours left reads "Ends today".
+  if (endDate) {
+    const ms = new Date(endDate).getTime() - Date.now();
+    if (ms > 0 && ms < 86_400_000) return "Ends today";
+  }
+  return n <= 0 ? "Ends today" : n === 1 ? "1 day left" : `${n} days left`;
+};
 export const formatUSD = (n: number) =>
   new Intl.NumberFormat("en-US", {
     style: "currency", currency: "USD", maximumFractionDigits: 0,

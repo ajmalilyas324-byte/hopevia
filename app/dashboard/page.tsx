@@ -255,7 +255,7 @@ export default function CreatorDashboardPage() {
                     <span className="font-bold text-ink">{formatUSD(c.raised)}</span>
                     {" "}of {formatUSD(c.goalAmount)} · {c.percent}% · {supporterLabel(c.supporters)}
                     {c.status === "live" || c.status === "funded"
-                      ? ` · ${daysLeftLabel(c.daysLeft)}` : ""}
+                      ? ` · ${daysLeftLabel(c.daysLeft, c.endDate)}` : ""}
                   </span>
                   <span className="flex gap-4 font-bold">
                     {["live", "funded", "closed"].includes(c.status) && (

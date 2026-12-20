@@ -345,7 +345,7 @@ export default function AdminPage() {
               </div>
               <p className="mt-2 text-sm text-muted">
                 {formatUSD(c.raised)} of {formatUSD(c.goalAmount)} · {c.percent}% ·{" "}
-                {daysLeftLabel(c.daysLeft)} · by <span dir="auto">{c.creatorName}</span>
+                {daysLeftLabel(c.daysLeft, c.endDate)} · by <span dir="auto">{c.creatorName}</span>
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Link href={`/campaigns/${c.slug}`}

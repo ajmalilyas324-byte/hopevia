@@ -73,7 +73,7 @@ export default async function PosterPage({
             {percent}% funded · {supporterLabel(campaign.supporters)} ·{" "}
             {campaign.status === "funded" ? "Goal reached"
               : campaign.status === "closed" ? "Closed"
-              : daysLeftLabel(campaign.daysLeft)}
+              : daysLeftLabel(campaign.daysLeft, campaign.endDate)}
           </p>
         </div>
         <p className="mt-10 text-sm font-semibold uppercase tracking-wide text-muted">

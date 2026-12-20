@@ -33,6 +33,16 @@ const STATUSES = [
 // same <=7-day line the card urgency colour uses.
 const ENDING_SOON_DAYS = 7;
 const PAGE_SIZE = 6;
+// UIR12: category landing intro (Kickstarter category-page pattern) —
+// one honest line per locked category, shown when filtered.
+const CATEGORY_INTROS: Record<string, string> = {
+  education: "Fees, books, classrooms and scholarships — help someone keep learning.",
+  health: "Treatment, surgery and recovery costs for people who need care now.",
+  community: "Neighbourhood projects that lift a whole street, village or town.",
+  business: "Small shops, tools and ideas getting their first real chance.",
+  emergency: "Urgent help after floods, fires and sudden loss — time matters here.",
+  environment: "Trees, clean water and cleaner air for the places we all share.",
+};
 export default async function DiscoverPage({
   searchParams,
 }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -124,7 +134,12 @@ export default async function DiscoverPage({
     }`;
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
-      <h1 className="text-3xl font-bold text-heading">Discover campaigns</h1>
+      <h1 className="text-3xl font-bold text-heading">
+        {category ? `${CATEGORIES.find((c) => c.slug === category)?.name ?? ""} campaigns` : "Discover campaigns"}
+      </h1>
+      {category && CATEGORY_INTROS[category] && (
+        <p className="mt-2 max-w-2xl text-muted">{CATEGORY_INTROS[category]}</p>
+      )}
       <p className="mt-2 text-muted" aria-live="polite">
         {`${result.total} campaign${result.total === 1 ? "" : "s"} found`}
         {params.q ? <> for “{params.q}”</> : null}

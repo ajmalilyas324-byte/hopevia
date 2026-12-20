@@ -370,7 +370,7 @@ export default function CampaignForm({ existing }: { existing?: Campaign }) {
               </div>
               <div className="mt-1 flex items-center justify-between gap-2 text-sm text-muted">
                 <span>of {formatUSD(goalNumber)} goal</span>
-                <span>{daysLeftLabel(daysLeft)}</span>
+                <span>{daysLeftLabel(daysLeft, endDate ? `${endDate}T23:59:59Z` : undefined)}</span>
               </div>
             </div>
           </div>

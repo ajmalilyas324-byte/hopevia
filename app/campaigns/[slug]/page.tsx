@@ -164,7 +164,7 @@ export default async function CampaignDetailPage({
           {" · "}{supporterLabel(campaign.supporters)}
           {" · "}{campaign.status === "funded" ? "Goal reached"
             : campaign.status === "closed" ? "Closed"
-            : daysLeftLabel(campaign.daysLeft)}
+            : daysLeftLabel(campaign.daysLeft, campaign.endDate)}
           {campaign.categoryName ? ` · ${campaign.categoryName}` : ""}
         </p>
         <p className="mt-1 break-all text-sm text-muted">
@@ -191,7 +191,7 @@ export default async function CampaignDetailPage({
             creatorVerified: campaign.creatorVerified,
             goalAmount: campaign.goalAmount, status: campaign.status,
             raised: campaign.raised, supporters: campaign.supporters,
-            daysLeft: campaign.daysLeft,
+            daysLeft: campaign.daysLeft, endDate: campaign.endDate,
           }} />
           {/* P5 trust line next to the donate panel — honest demo
               copy only: no guarantee wording, no real-money claim. */}
