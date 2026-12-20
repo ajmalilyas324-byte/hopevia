@@ -15,8 +15,8 @@ export default function Footer({ branding }: { branding: SiteBranding }) {
             {branding.tagline ? ` — ${branding.tagline}` : ""}
           </p>
           <p className="mt-2 max-w-sm leading-relaxed">
-            Every campaign is admin-reviewed before it goes live, and
-            verified creators have confirmed their identity.
+            Every campaign is admin-reviewed before it goes live, and a
+            ✓ verified badge means an admin approved the creator.
           </p>
           <p className="mt-3 font-medium">
             Demo project — contributions are simulated, no real money moves.
@@ -26,6 +26,7 @@ export default function Footer({ branding }: { branding: SiteBranding }) {
           <p className="font-bold text-heading">Explore</p>
           <Link href="/discover" className="inline-flex min-h-11 items-center hover:text-heading">Discover</Link>
           <Link href="/about" className="inline-flex min-h-11 items-center hover:text-heading">About</Link>
+          <Link href="/saved" className="inline-flex min-h-11 items-center hover:text-heading">Saved campaigns</Link>
           <Link href="/create"
             className="mt-1 inline-flex min-h-11 items-center rounded-full bg-teal-brand px-5 font-semibold text-white hover:bg-teal-dark">
             Start a campaign

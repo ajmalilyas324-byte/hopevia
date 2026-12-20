@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import PasswordInput from "@/components/PasswordInput";
 import { api } from "@/lib/client/api";
 
 /**
@@ -166,20 +167,20 @@ export function ResetPasswordForm() {
             <label className="block font-bold text-heading" htmlFor="reset-password">
               New password (8–72 characters)
             </label>
-            <input id="reset-password" name="password" className={inputCls}
-              type="password" value={password} required
+            <PasswordInput id="reset-password" name="password"
+              value={password} required
               autoComplete="new-password"
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={setPassword}
               placeholder="8–72 characters" />
           </div>
           <div>
             <label className="block font-bold text-heading" htmlFor="reset-confirm">
               Confirm new password
             </label>
-            <input id="reset-confirm" name="confirm-password" className={inputCls}
-              type="password" value={confirmPassword} required
+            <PasswordInput id="reset-confirm" name="confirm-password"
+              value={confirmPassword} required
               autoComplete="new-password"
-              onChange={(e) => setConfirmPassword(e.target.value)} />
+              onChange={setConfirmPassword} />
           </div>
           {error && (
             <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700">

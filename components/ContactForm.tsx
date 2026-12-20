@@ -40,7 +40,7 @@ export default function ContactForm() {
   }
 
   if (profile === undefined)
-    return <p className="mt-6 text-muted">Loading…</p>;
+    return <p role="status" className="mt-6 text-muted">Loading…</p>;
   if (state === "done")
     return (
       <p role="status" className="mt-6 rounded-2xl bg-teal-50 px-5 py-4 font-medium text-teal-dark">

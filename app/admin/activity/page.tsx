@@ -63,7 +63,7 @@ export default function AdminActivityPage() {
       </div>
     );
   if (!items)
-    return <p className="px-4 py-16 text-center text-muted">Loading admin activity…</p>;
+    return <p role="status" className="px-4 py-16 text-center text-muted">Loading admin activity…</p>;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">

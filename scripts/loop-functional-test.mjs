@@ -754,8 +754,9 @@ for (const asset of ["/og-image.png", "/icon-192.png", "/icon-512.png", "/apple-
     read("lib/client/api.ts").includes(
       "Connection problem — check your internet and try again."), "");
   const sw = read("public/sw.js");
-  check("Loop128 service worker network-first, caches only /offline",
-    sw.includes('cache.add("/offline")') &&
+  check("Loop128 service worker network-first, caches only offline page",
+    sw.includes('const OFFLINE_URL = "/offline.html"') &&
+    sw.includes("cache.add(OFFLINE_URL)") &&
     sw.includes('event.request.mode !== "navigate"') &&
     !sw.includes("cache.addAll"), "");
   const guest = client();
@@ -2901,10 +2902,13 @@ check("Loop170 schema self-verify guard present",
       .test(r.body.error ?? ""), `got ${r.status} ${JSON.stringify(r.body)}`);
   const page174 = await fetch(`${BASE}/campaigns/${camp174.slug}`);
   const html174 = await page174.text();
+  // UIR8: similar-campaign cards below legitimately show their own
+  // days-left, so scope this check to the campaign's own section.
+  const own174 = html174.split("Similar")[0];
   check("Loop174 closed detail page 200, no days-left / be-the-first",
-    page174.status === 200 && !html174.includes("days left")
-      && !html174.includes("be the first to help")
-      && html174.includes("No supporters."),
+    page174.status === 200 && !own174.includes("days left")
+      && !own174.includes("be the first to help")
+      && own174.includes("No supporters."),
     `status=${page174.status}`);
   // Admin can still archive it if it must be hidden.
   r = await admin(`/api/admin/campaigns/${camp174.id}`, { method: "POST",
@@ -3065,7 +3069,7 @@ check("Loop170 schema self-verify guard present",
   // Loop 179: mobile tap targets — standalone links/buttons >=44px tall.
   const footer179 = read("components/Footer.tsx");
   check("Loop179 footer links min-h-11",
-    (footer179.match(/inline-flex min-h-11 items-center hover:text-heading/g) ?? []).length === 6, "");
+    (footer179.match(/inline-flex min-h-11 items-center hover:text-heading/g) ?? []).length === 7, "");
   check("Loop179 back link + theme toggle + logo 44px",
     read("app/campaigns/[slug]/page.tsx").includes("inline-flex min-h-11 items-center text-sm font-semibold text-teal-dark print:hidden")
       && read("components/ThemeToggle.tsx").includes("flex h-11 min-w-11")
@@ -3394,7 +3398,7 @@ check("Loop170 schema self-verify guard present",
   check("Loop190 every write route passes req to handle (source)",
     writeHandlers >= 25 && writeWithReq === writeHandlers,
     `${writeWithReq}/${writeHandlers}`);
-  for (const f of ["app/page.tsx", "app/discover/page.tsx",
+  for (const f of ["app/(home)/page.tsx", "app/discover/page.tsx",
       "app/campaigns/[slug]/page.tsx"])
     check(`Loop190 ${f} comment matches reality (no ready-copy claim)`,
       !read(f).includes("serve a ready copy"), "");
@@ -4214,6 +4218,45 @@ check("Loop170 schema self-verify guard present",
     panel207.includes('setSupportMessage("")')
       && panel207.includes('setCustom("")'));
 
+
+  // --- UI-Deploy-Verify + Loop 208: hero overflow, honest verified
+  // wording, featured is live + not duplicated in Trending, Funded+
+  // Ending-soon explanation, tab deep-links ---
+  const home208 = readFileSync(new URL("../app/(home)/page.tsx", import.meta.url), "utf8");
+  check("UI-Verify hero grid cannot overflow a 360px phone",
+    home208.includes("grid-cols-[minmax(0,1fr)]")
+      && (home208.match(/min-w-0/g) ?? []).length >= 3);
+  check("UI-Verify verified badge wording is admin-approved, not identity",
+    home208.includes("an admin approved the creator")
+      && !home208.includes("confirmed their identity"));
+  const footer208 = readFileSync(
+    new URL("../components/Footer.tsx", import.meta.url), "utf8");
+  check("UI-Verify footer verified wording matches (no identity claim)",
+    footer208.includes("an admin approved the creator")
+      && !footer208.includes("confirmed their identity"));
+  check("Loop208 featured picks first live campaign, trending excludes it",
+    home208.includes('page.items.find((c) => c.status === "live")')
+      && home208.includes("page.items.filter((c) => c.id !== featured?.id)"));
+  const homeHtml208 = await (await fetch(`${BASE}/`)).text();
+  const slugCounts208 = {};
+  for (const m of homeHtml208.matchAll(/href="\/campaigns\/([a-z0-9-]+)"/g)) {
+    slugCounts208[m[1]] = (slugCounts208[m[1]] ?? 0) + 1;
+  }
+  check("Loop208 no campaign linked twice on home (featured + trending)",
+    Object.values(slugCounts208).every((n) => n === 1)
+      && Object.keys(slugCounts208).length >= 2,
+    JSON.stringify(slugCounts208));
+  const fundedEnding208 = await (await fetch(
+    `${BASE}/discover?status=funded&ending=1`)).text();
+  check("Loop208 Funded + Ending soon explains why it is empty",
+    fundedEnding208.includes("Funded campaigns have already met their goal"));
+  const tabs208 = readFileSync(
+    new URL("../components/CampaignTabs.tsx", import.meta.url), "utf8");
+  check("Loop208 tabs deep-link via URL hash (read, write, hashchange)",
+    tabs208.includes("window.location.hash")
+      && tabs208.includes("replaceState")
+      && tabs208.includes('"hashchange"'));
+
   // --- UI round 3: post-contribution share prompt, launch checklist,
   // story-length hint (LaunchGood/Kiva/Patreon/Ko-fi patterns) ---
   check("UI3 success shows share prompt with demo label in shared text",
@@ -4231,6 +4274,156 @@ check("Loop170 schema self-verify guard present",
   check("UI3 story-length hint with live word count",
     form3.includes("Aim for 100+ words: who this is for")
       && form3.includes("good length. Supporters can picture the need clearly."));
+}
+
+// --- Loop 209: self-contained offline page + cache version + manifest ---
+{
+  const { readFileSync } = await import("node:fs");
+  r = await modOther("/offline.html");
+  check("Loop209 /offline.html served self-contained (no app bundles)",
+    r.status === 200 && r.text.includes("You are offline")
+      && !r.text.includes("/_next/static/")
+      && !r.text.includes('href="/discover"')
+      && r.text.includes("<style>"), `status=${r.status}`);
+  check("Loop209 offline Try again reloads, auto-reloads on reconnect",
+    r.text.includes("location.reload()") && r.text.includes('"online"'));
+  const sw209 = readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
+  check("Loop209 sw caches offline.html under bumped version",
+    sw209.includes('"hopevia-offline-v2"') && sw209.includes('"/offline.html"')
+      && !sw209.includes('cache.add("/offline")'));
+  check("Loop209 sw activate refreshes cached offline page",
+    sw209.includes('fetch(OFFLINE_URL, { cache: "no-cache" })')
+      && sw209.includes("cache.put(OFFLINE_URL"));
+  r = await modOther("/sw.js");
+  check("Loop209 /sw.js served with v2 cache", r.status === 200
+    && r.text.includes("hopevia-offline-v2"), `status=${r.status}`);
+  r = await modOther("/manifest.webmanifest");
+  const manifest209 = JSON.parse(r.text);
+  check("Loop209 manifest maskable icon + capped short_name",
+    manifest209.icons.some((i) => i.purpose === "maskable")
+      && manifest209.short_name.length <= 12,
+    `short_name=${manifest209.short_name}`);
+  const offlinePage209 = readFileSync(
+    new URL("../app/offline/page.tsx", import.meta.url), "utf8");
+  check("Loop209 /offline page Try again reloads (no home link)",
+    offlinePage209.includes("TryAgainButton") && !offlinePage209.includes('href="/"'));
+}
+
+// UI Round 5: notifications empty state + discover category suggestions.
+{
+  const { readFileSync } = await import("node:fs");
+  const notifSrc = readFileSync(new URL("../app/notifications/page.tsx", import.meta.url), "utf8");
+  check("UIR5 notifications empty state has next steps",
+    notifSrc.includes("Discover campaigns") && notifSrc.includes("Start a campaign")
+      && notifSrc.includes("border-dashed"));
+  const discoverSrc = readFileSync(new URL("../app/discover/page.tsx", import.meta.url), "utf8");
+  check("UIR5 discover no-results offers category browse",
+    discoverSrc.includes("Or browse a category") && discoverSrc.includes("category: cat.slug"));
+}
+
+
+// --- Loop 210-211: loading skeletons + tabs without JS ---
+{
+  const { readFileSync, existsSync } = await import("node:fs");
+  const skel = readFileSync(new URL("../components/Skeleton.tsx", import.meta.url), "utf8");
+  check("Loop210 card skeleton image h-40 matches real card",
+    skel.includes('className="h-40 bg-line/60"') && !skel.includes("h-44"));
+  check("Loop210 discover skeleton mirrors chrome (search/chips/status)",
+    skel.includes("ChipRow") && skel.includes("mt-8 grid gap-6"));
+  // UI round 6: home skeleton moved into the (home) route group;
+  // a root/detail loading.tsx streamed a 200 shell and turned
+  // missing/archived/draft campaign 404s into soft-404s.
+  check("Loop210 home skeleton scoped to (home), no detail loading",
+    existsSync(new URL("../app/(home)/loading.tsx", import.meta.url))
+      && !existsSync(new URL("../app/loading.tsx", import.meta.url))
+      && !existsSync(new URL("../app/campaigns/[slug]/loading.tsx", import.meta.url))
+      && skel.includes("HomeSkeleton"));
+  const dash210 = readFileSync(new URL("../app/dashboard/page.tsx", import.meta.url), "utf8");
+  const notif210 = readFileSync(new URL("../app/notifications/page.tsx", import.meta.url), "utf8");
+  check("Loop210 client Loading text has role=status",
+    dash210.includes('<p role="status"') && notif210.includes('<p role="status"'));
+  const tabs211 = readFileSync(new URL("../components/CampaignTabs.tsx", import.meta.url), "utf8");
+  check("Loop211 pre-JS tabs are anchors, panels focusable",
+    tabs211.includes('href={`#campaign-panel-${tab.id}`}')
+      && tabs211.includes("tabIndex={0}"));
+  r = await modOther("/discover");
+  const slug211 = r.text.match(/\/campaigns\/([a-z0-9-]+)/)?.[1];
+  r = await modOther(`/campaigns/${slug211}`);
+  check("Loop211 SSR detail: anchor tabs, no aria-selected lie, panel tabindex",
+    r.status === 200 && r.text.includes('href="#campaign-panel-updates"')
+      && !r.text.includes('aria-selected="true"')
+      && r.text.includes('id="campaign-panel-story"')
+      && /campaign-panel-story[^>]*tabindex="0"/i.test(r.text),
+    `status=${r.status} slug=${slug211}`);
+}
+
+// UI Round 6: save-for-later (device-local) + Saved page.
+{
+  const { readFileSync } = await import("node:fs");
+  const saveBtn = readFileSync(
+    new URL("../components/SaveCampaignButton.tsx", import.meta.url), "utf8");
+  check("UIR6 save button honest device-local copy, aria-pressed",
+    saveBtn.includes("Save for later")
+      && saveBtn.includes("Saved on this device")
+      && saveBtn.includes("aria-pressed")
+      && !saveBtn.includes("reminder email"));
+  const savedPage = readFileSync(
+    new URL("../app/saved/page.tsx", import.meta.url), "utf8");
+  check("UIR6 saved page empty state + no-sync honesty",
+    savedPage.includes("Nothing saved yet")
+      && savedPage.includes("not synced")
+      && savedPage.includes("no reminder is sent"));
+  r = await modOther("/saved");
+  check("UIR6 /saved serves 200 with heading",
+    r.status === 200 && r.text.includes("Saved campaigns"),
+    `status=${r.status}`);
+  r = await modOther("/discover");
+  const slugR6 = r.text.match(/\/campaigns\/([a-z0-9-]+)/)?.[1];
+  r = await modOther(`/campaigns/${slugR6}`);
+  check("UIR6 detail page offers Save for later",
+    r.status === 200 && r.text.includes("Save for later"),
+    `status=${r.status} slug=${slugR6}`);
+}
+
+// UI Round 7: theme quick-search chips + 404 way back in.
+{
+  r = await modOther("/");
+  check("UIR7 home hero offers Try quick-search chips",
+    r.status === 200 && r.text.includes("Try:")
+      && r.text.includes('href="/discover?q=water"')
+      && r.text.includes('href="/discover?q=school"')
+      && !r.text.includes("Popular searches"),
+    `status=${r.status}`);
+  r = await modOther("/discover?q=water");
+  check("UIR7 quick-search term reaches matching campaigns",
+    r.status === 200 && /campaigns? found/.test(r.text)
+      && !r.text.includes("No campaigns found"),
+    `status=${r.status}`);
+  r = await modOther("/no-such-page-uir7");
+  check("UIR7 404 offers search + category way back",
+    r.status === 404 && r.text.includes("Page not found")
+      && r.text.includes('action="/discover"')
+      && r.text.includes('href="/discover?category=education"')
+      && r.text.includes("Browse campaigns"),
+    `status=${r.status}`);
+}
+
+// UI Round 8: similar campaigns on detail (same category, not self).
+{
+  r = await modOther("/discover");
+  const slugR8 = r.text.match(/\/campaigns\/([a-z0-9-]+)/)?.[1];
+  r = await modOther(`/campaigns/${slugR8}`);
+  const similarAt = r.text.indexOf("Similar");
+  check("UIR8 detail shows similar campaigns section",
+    r.status === 200 && similarAt > 0
+      && r.text.includes("See all in this category"),
+    `status=${r.status} slug=${slugR8}`);
+  const afterSimilar = similarAt > 0
+    ? r.text.slice(similarAt, r.text.indexOf("</section>", similarAt)) : "";
+  check("UIR8 similar list links other campaigns, not itself",
+    /\/campaigns\/[a-z0-9-]+/.test(afterSimilar)
+      && !afterSimilar.includes(`href="/campaigns/${slugR8}"`),
+    `slug=${slugR8}`);
 }
 
 console.log(`\nLoop functional: ${passed} passed, ${failed} failed`);

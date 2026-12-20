@@ -31,7 +31,7 @@ export default function EditCampaignPage() {
       </div>
     );
   if (!campaign)
-    return <p className="px-4 py-16 text-center text-muted">Loading campaign…</p>;
+    return <p role="status" className="px-4 py-16 text-center text-muted">Loading campaign…</p>;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">

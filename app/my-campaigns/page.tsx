@@ -80,7 +80,7 @@ function MyCampaignsInner() {
   }
 
   if (!items && !error)
-    return <p className="px-4 py-16 text-center text-muted">Loading your campaigns…</p>;
+    return <p role="status" className="px-4 py-16 text-center text-muted">Loading your campaigns…</p>;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
@@ -115,6 +115,20 @@ function MyCampaignsInner() {
         <p role="alert" className="mt-5 rounded-xl bg-red-50 px-4 py-3 font-medium text-red-700">
           {error}
         </p>
+      )}
+
+      {/* Creator tips (UI round 4: LaunchGood/Ko-fi share-regularly
+          pattern). Shown only when a campaign is live/funded. */}
+      {items && items.some((c) => c.status === "live" || c.status === "funded") && (
+        <section className="mt-6 rounded-2xl border border-line bg-card p-5 shadow-sm"
+          aria-label="Creator tips">
+          <h2 className="text-lg font-bold text-heading">Grow your campaign</h2>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-muted">
+            <li>Share again — only a few people see each post. WhatsApp and status work well.</li>
+            <li>Post an update every few days; supporters return when a campaign looks alive.</li>
+            <li>Thank each supporter by name in an update — people share campaigns that thank them.</li>
+          </ul>
+        </section>
       )}
 
       {items && items.length === 0 ? (
@@ -253,7 +267,7 @@ function MyCampaignsInner() {
 
 export default function MyCampaignsPage() {
   return (
-    <Suspense fallback={<p className="px-4 py-16 text-center text-muted">Loading…</p>}>
+    <Suspense fallback={<p role="status" className="px-4 py-16 text-center text-muted">Loading…</p>}>
       <MyCampaignsInner />
     </Suspense>
   );

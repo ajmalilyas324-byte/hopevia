@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import CharCount from "@/components/CharCount";
+import PasswordInput from "@/components/PasswordInput";
 import { api, fetchMe, notifyAuthChanged, type Mode } from "@/lib/client/api";
 import { safeNextPath } from "@/lib/safe-next";
 import type { Profile } from "@/lib/types";
@@ -78,9 +79,9 @@ function AuthFormInner({ kind, siteName }: { kind: "login" | "signup"; siteName:
         </div>
         <div>
           <label className="block font-bold text-heading" htmlFor="auth-password">Password</label>
-          <input id="auth-password" name="password" className={inputCls} type="password" value={password}
+          <PasswordInput id="auth-password" name="password" value={password}
             autoComplete={kind === "signup" ? "new-password" : "current-password"}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={setPassword}
             placeholder={kind === "signup" ? "8–72 characters" : "Your password"} required />
         </div>
         {kind === "login" && (
@@ -143,7 +144,7 @@ function AuthFormInner({ kind, siteName }: { kind: "login" | "signup"; siteName:
 
 export default function AuthForm({ kind, siteName }: { kind: "login" | "signup"; siteName: string }) {
   return (
-    <Suspense fallback={<p className="px-4 py-16 text-center text-muted">Loading…</p>}>
+    <Suspense fallback={<p role="status" className="px-4 py-16 text-center text-muted">Loading…</p>}>
       <AuthFormInner kind={kind} siteName={siteName} />
     </Suspense>
   );

@@ -85,7 +85,7 @@ export default function AdminCampaignReportsPage() {
       </div>
     );
   if (!data)
-    return <p className="px-4 py-16 text-center text-muted">Loading campaign reports…</p>;
+    return <p role="status" className="px-4 py-16 text-center text-muted">Loading campaign reports…</p>;
 
   const btn =
     "rounded-full border border-line bg-card px-4 py-3 text-sm font-bold text-heading disabled:opacity-50";

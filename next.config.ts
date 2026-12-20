@@ -44,6 +44,13 @@ const nextConfig: NextConfig = {
   // in ONE 308 hop; Next's built-in trailing-slash redirect ran first
   // and turned /DISCOVER/ into a two-hop /DISCOVER -> /discover.
   skipTrailingSlashRedirect: true,
+  // Loop 210 regression guard: /campaigns (no slug) must answer a
+  // real redirect status. The page-level redirect() streams behind
+  // the root loading skeleton and degrades to 200, so the redirect
+  // lives in config where it runs before rendering.
+  async redirects() {
+    return [{ source: "/campaigns", destination: "/discover", permanent: false }];
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

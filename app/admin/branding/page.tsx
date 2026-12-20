@@ -107,7 +107,7 @@ export default function AdminBrandingPage() {
       </div>
     );
   if (!loaded)
-    return <p className="px-4 py-16 text-center text-muted">Loading branding…</p>;
+    return <p role="status" className="px-4 py-16 text-center text-muted">Loading branding…</p>;
 
   const previewLogo = uploadedLogo ?? (logoUrlText.trim() || null);
   const previewColor = HEX_COLOR_RE.test(primaryColor) ? primaryColor : "#009688";

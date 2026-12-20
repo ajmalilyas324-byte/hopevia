@@ -280,6 +280,13 @@ const COMMON_PASSWORDS = new Set([
 export function weakPasswordError(password: string, email = ""): string | null {
   if (password.length > 0 && password.trim().length === 0)
     return "Password cannot be only spaces. Please choose a stronger password.";
+  // Loop 213: a space typed by accident at either end (mobile
+  // keyboard/autofill) used to save silently — the user then could
+  // not log in with the password they thought they set, and the
+  // space also dodged the common-password check below. Say so
+  // instead of trimming quietly.
+  if (password !== password.trim())
+    return "Password cannot start or end with a space. Please remove the space and try again.";
   const lower = password.toLowerCase();
   if (COMMON_PASSWORDS.has(lower))
     return "That password is too common. Please choose a stronger password.";

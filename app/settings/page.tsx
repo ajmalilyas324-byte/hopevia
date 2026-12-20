@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import CharCount from "@/components/CharCount";
+import PasswordInput from "@/components/PasswordInput";
 import { api, fetchMe, notifyAuthChanged } from "@/lib/client/api";
 import type { Profile } from "@/lib/types";
 
@@ -134,7 +135,7 @@ export default function SettingsPage() {
       </div>
     );
   if (!profile)
-    return <p className="px-4 py-16 text-center text-muted">Loading settings…</p>;
+    return <p role="status" className="px-4 py-16 text-center text-muted">Loading settings…</p>;
 
   const inputCls =
     "mt-1.5 w-full rounded-xl border border-line bg-page px-4 py-3 text-base outline-none focus:border-teal-brand";
@@ -216,9 +217,9 @@ export default function SettingsPage() {
             <label className="block text-sm font-bold text-heading" htmlFor="email-current-password">
               Current password
             </label>
-            <input id="email-current-password" required name="current-password"
-              type="password" value={emailPassword}
-              onChange={(e) => setEmailPassword(e.target.value)} className={inputCls}
+            <PasswordInput id="email-current-password" required name="current-password"
+              value={emailPassword}
+              onChange={setEmailPassword}
               autoComplete="current-password" />
           </div>
           <button type="submit" disabled={busy === "email"}
@@ -241,24 +242,24 @@ export default function SettingsPage() {
             <label className="block text-sm font-bold text-heading" htmlFor="current-password">
               Current password
             </label>
-            <input id="current-password" required name="current-password" type="password" value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)} className={inputCls}
+            <PasswordInput id="current-password" required name="current-password" value={currentPassword}
+              onChange={setCurrentPassword}
               autoComplete="current-password" />
           </div>
           <div>
             <label className="block text-sm font-bold text-heading" htmlFor="new-password">
               New password (8–72 characters)
             </label>
-            <input id="new-password" required name="new-password" type="password" value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)} className={inputCls}
+            <PasswordInput id="new-password" required name="new-password" value={newPassword}
+              onChange={setNewPassword}
               autoComplete="new-password" />
           </div>
           <div>
             <label className="block text-sm font-bold text-heading" htmlFor="confirm-password">
               Confirm new password
             </label>
-            <input id="confirm-password" required name="confirm-password" type="password" value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)} className={inputCls}
+            <PasswordInput id="confirm-password" required name="confirm-password" value={confirmPassword}
+              onChange={setConfirmPassword}
               autoComplete="new-password" />
           </div>
           <button type="submit" disabled={busy === "password"}
@@ -300,9 +301,9 @@ export default function SettingsPage() {
             <label className="block text-sm font-bold text-heading" htmlFor="delete-password">
               Current password
             </label>
-            <input id="delete-password" required name="delete-password" type="password"
-              value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)}
-              className={inputCls} autoComplete="current-password" />
+            <PasswordInput id="delete-password" required name="delete-password"
+              value={deletePassword} onChange={setDeletePassword}
+              autoComplete="current-password" />
           </div>
           <div>
             <label className="block text-sm font-bold text-heading" htmlFor="delete-confirm">

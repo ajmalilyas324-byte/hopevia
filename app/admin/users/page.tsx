@@ -113,7 +113,7 @@ export default function AdminUsersPage() {
       </div>
     );
   if (!data)
-    return <p className="px-4 py-16 text-center text-muted">Loading users…</p>;
+    return <p role="status" className="px-4 py-16 text-center text-muted">Loading users…</p>;
 
   const activeAdmins = data.activeAdmins;
   const showingFrom = data.total === 0 ? 0

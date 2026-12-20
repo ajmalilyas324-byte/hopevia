@@ -115,7 +115,7 @@ export default function NotificationsPage() {
   }
 
   if (!items && !error)
-    return <p className="px-4 py-16 text-center text-muted">Loading notifications…</p>;
+    return <p role="status" className="px-4 py-16 text-center text-muted">Loading notifications…</p>;
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
@@ -151,11 +151,21 @@ export default function NotificationsPage() {
       </div>
 
       {items && items.filter((n) => filter === "all" || !n.isRead).length === 0 ? (
-        <p className="mt-8 rounded-2xl border border-line bg-card px-6 py-14 text-center text-muted">
-          {filter === "unread"
-            ? "No unread notifications — all caught up."
-            : "No notifications yet. Campaign approvals, rejections, contributions and goal milestones will appear here."}
-        </p>
+        <div className="mt-8 rounded-2xl border-2 border-dashed border-line bg-card px-6 py-14 text-center">
+          <p aria-hidden="true" className="text-4xl">🔔</p>
+          <p className="mt-3 font-semibold text-heading">
+            {filter === "unread" ? "All caught up" : "No notifications yet"}
+          </p>
+          <p className="mx-auto mt-2 max-w-md text-muted">
+            {filter === "unread"
+              ? "No unread notifications — all caught up."
+              : "Campaign approvals, rejections, contributions and goal milestones will appear here."}
+          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-3">
+            <Link href="/discover" className="inline-flex min-h-11 items-center rounded-full bg-teal-brand px-6 py-3 font-semibold text-white">Discover campaigns</Link>
+            <Link href="/campaigns/new" className="inline-flex min-h-11 items-center rounded-full border-2 border-teal-brand px-6 py-3 font-bold text-teal-dark">Start a campaign</Link>
+          </div>
+        </div>
       ) : (
         <ul className="mt-6 space-y-3">
           {items?.filter((n) => filter === "all" || !n.isRead).map((n) => (

@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import TryAgainButton from "@/components/TryAgainButton";
 
 export const metadata: Metadata = { title: "You are offline" };
 
-// Loop 128: shown by the service worker when a navigation fails
-// offline, instead of the browser's blank error page.
+// Loop 128: direct-visit offline page. The service worker itself
+// serves the self-contained public/offline.html (Loop 209) so the
+// cached copy never depends on this layout's CSS/JS.
 export default function OfflinePage() {
   return (
     <div className="mx-auto max-w-md px-4 py-16 text-center">
@@ -13,9 +15,7 @@ export default function OfflinePage() {
         again — nothing you submitted was lost or charged twice.
       </p>
       <p className="mt-6">
-        <a href="/" className="rounded-full bg-teal-brand px-6 py-3 font-semibold text-white hover:bg-teal-dark">
-          Try again
-        </a>
+        <TryAgainButton />
       </p>
     </div>
   );

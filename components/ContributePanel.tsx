@@ -115,7 +115,7 @@ export default function ContributePanel({ campaign }: { campaign: PublicCampaign
 
       {accepting ? (
         profile === undefined ? (
-          <p className="mt-5 text-center text-sm text-muted">Loading…</p>
+          <p role="status" className="mt-5 text-center text-sm text-muted">Loading…</p>
         ) : profile === null ? (
           <div className="mt-5">
             <Link href={`/login?next=${encodeURIComponent(`/campaigns/${campaign.slug}`)}`}

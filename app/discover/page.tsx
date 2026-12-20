@@ -130,6 +130,12 @@ export default async function DiscoverPage({
         {verifiedOnly ? " · verified creators only" : ""}
         {endingSoon ? ` · ending within ${ENDING_SOON_DAYS} days` : ""}
         . Demo — contributions are simulated.
+        {/* Loop 208 Note 1: Funded + Ending soon can never match
+            (ending-soon only keeps live campaigns) — say why instead
+            of leaving a bare 0 with both chips highlighted. */}
+        {status === "funded" && endingSoon
+          ? " Funded campaigns have already met their goal, so none of them are ending soon — remove the Ending soon filter to see them."
+          : ""}
       </p>
 
       {/* Search + sort on one line (stacked on mobile): sort is a
@@ -221,6 +227,13 @@ export default async function DiscoverPage({
           ) : (
             <p className="mt-2 text-muted">Try a different search word or category.</p>
           )}
+          <p className="mt-6 text-sm font-semibold text-heading">Or browse a category</p>
+          <div className="mt-3 flex flex-wrap justify-center gap-2">
+            {CATEGORIES.map((cat) => (
+              <Link key={cat.id} href={link({ category: cat.slug, q: undefined, page: undefined })}
+                className="inline-flex min-h-11 items-center rounded-full border border-line bg-card px-4 py-2.5 text-sm font-semibold text-muted hover:text-heading focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-brand">{cat.name}</Link>
+            ))}
+          </div>
           <Link href="/discover" className="mt-5 inline-block rounded-full bg-teal-brand px-6 py-3 font-semibold text-white">Clear filters</Link>
         </div>
       ) : (

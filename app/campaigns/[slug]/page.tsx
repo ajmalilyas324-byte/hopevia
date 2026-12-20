@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import CampaignCard from "@/components/CampaignCard";
 import CampaignImage from "@/components/CampaignImage";
 import CampaignTabs from "@/components/CampaignTabs";
 import CampaignUpdates from "@/components/CampaignUpdates";
@@ -9,6 +10,7 @@ import ContributePanel from "@/components/ContributePanel";
 import LinkedText from "@/components/LinkedText";
 import HideSupporterMessage from "@/components/HideSupporterMessage";
 import ReportCampaign from "@/components/ReportCampaign";
+import SaveCampaignButton from "@/components/SaveCampaignButton";
 import ShareButton from "@/components/ShareButton";
 import ConfigNotice from "@/components/ConfigNotice";
 import { getMode } from "@/lib/config";
@@ -36,7 +38,17 @@ export async function generateMetadata({
   const { slug } = await params;
   if (getMode() === "unconfigured") return {};
   const data = await getRepository().getCampaignBySlug(slug).catch(() => null);
-  if (!data) return {};
+  if (!data) {
+    // Loop 210 regression guard: with a loading.tsx skeleton the page
+    // streams, so notFound() in the page body arrives after the 200
+    // shell is sent and the status stays 200. Metadata resolves
+    // before streaming, so the missing-campaign 404 is decided here
+    // — with the same creator/admin preview exception as the page.
+    const token = (await cookies()).get(SESSION_COOKIE)?.value ?? null;
+    const preview = await getCampaignPreview(token, slug).catch(() => null);
+    if (!preview) notFound();
+    return {};
+  }
   const branding = await getBranding();
   const title = `${data.campaign.title} — ${branding.siteName}`;
   const story = data.campaign.story.replace(/\s+/g, " ").trim();
@@ -97,6 +109,13 @@ export default async function CampaignDetailPage({
   const percent = percentOf(campaign.raised, campaign.goalAmount);
   const contributable = !preview &&
     (campaign.status === "live" || campaign.status === "funded");
+  // UI round 8: similar campaigns (Kickstarter recommendations /
+  // GoFundMe similar-fundraisers pattern) — same category, open
+  // campaigns only, never this one, never on a private preview.
+  const similar = preview ? [] : (await getRepository()
+    .listCampaigns({ categorySlug: campaign.categorySlug, pageSize: 4 })
+    .catch(() => null))?.items
+    .filter((c) => c.slug !== campaign.slug).slice(0, 3) ?? [];
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
       <Link href="/discover" className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-dark print:hidden">← Back to Discover</Link>
@@ -186,6 +205,11 @@ export default async function CampaignDetailPage({
           </p>
           {!preview && (
             <>
+              {/* UI round 6: low-pressure save-for-later (device-local,
+                  no account) next to share — Kickstarter Remind-me /
+                  Indiegogo Follow pattern, without a reminder claim. */}
+              <SaveCampaignButton slug={campaign.slug} title={campaign.title}
+                categoryName={campaign.categoryName} />
               <ShareButton title={campaign.title} siteName={branding.siteName} />
               {/* Loop 162: flag a wrong campaign for admin review. */}
               <ReportCampaign slug={campaign.slug} creatorId={campaign.creatorId} />
@@ -296,6 +320,22 @@ export default async function CampaignDetailPage({
           />
         </div>
       </div>
+      {similar.length > 0 && (
+        <section aria-label="Similar campaigns" className="mt-12 print:hidden">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <h2 className="text-2xl font-bold text-heading">
+              Similar {campaign.categoryName ? `${campaign.categoryName} ` : ""}campaigns
+            </h2>
+            <Link href={`/discover?category=${encodeURIComponent(campaign.categorySlug)}`}
+              className="inline-flex min-h-11 items-center text-sm font-bold text-teal-dark">
+              See all in this category →
+            </Link>
+          </div>
+          <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {similar.map((c) => <CampaignCard key={c.id} campaign={c} />)}
+          </div>
+        </section>
+      )}
       {/* P2 mobile sticky Contribute bar: raised + % always in reach
           while reading the story; tapping scrolls to the panel. It
           sits directly above the fixed MobileNav (69px + safe area)

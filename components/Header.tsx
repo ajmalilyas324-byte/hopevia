@@ -63,6 +63,7 @@ export default function Header({ branding }: { branding: SiteBranding }) {
         <nav aria-label="Main" className="hidden items-center gap-3 whitespace-nowrap text-sm text-muted lg:flex">
           <Link href="/discover" className="inline-flex min-h-11 items-center hover:text-heading">Discover</Link>
           <Link href="/how-it-works" className="inline-flex min-h-11 items-center hover:text-heading">How it works</Link>
+          <Link href="/saved" className="inline-flex min-h-11 items-center hover:text-heading">Saved</Link>
           {profile && <Link href="/dashboard" className="inline-flex min-h-11 items-center hover:text-heading">Dashboard</Link>}
           {profile && <Link href="/my-campaigns" className="inline-flex min-h-11 items-center hover:text-heading">My campaigns</Link>}
           {profile && <Link href="/my-contributions" className="inline-flex min-h-11 items-center hover:text-heading">My Contributions</Link>}

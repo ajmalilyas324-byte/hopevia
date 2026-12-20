@@ -42,7 +42,7 @@ export default function CreatorDashboardPage() {
   }, [load]);
 
   if (!data && !error)
-    return <p className="px-4 py-16 text-center text-muted">Loading your dashboard…</p>;
+    return <p role="status" className="px-4 py-16 text-center text-muted">Loading your dashboard…</p>;
 
   const maxWeek = Math.max(1, ...(data?.weekly.map((w) => w.amount) ?? [1]));
   const t = data?.totals;
@@ -86,6 +86,29 @@ export default function CreatorDashboardPage() {
           ))}
         </section>
       )}
+      {/* Milestone celebration (UI round 4: Kiva thank-you/impact +
+          Buy Me a Coffee supporter-wall pattern). Derived from real
+          totals only; highest reached milestone wins, with the next
+          one named so the creator knows what to aim for. */}
+      {data && t && t.contributions > 0 && (() => {
+        const half = data.campaigns.find((c) => c.percent >= 50 && c.status === "live");
+        const milestone =
+          t.funded > 0
+            ? { title: "🎉 Fully funded!", text: `${t.funded} campaign${t.funded === 1 ? "" : "s"} reached the goal. Thank your supporters with an update.`, next: "" }
+          : half
+            ? { title: "🎉 Halfway there!", text: `“${half.title}” is ${half.percent}% funded.`, next: "Next milestone: 100% funded — share the campaign again." }
+          : t.supporters >= 10
+            ? { title: "🎉 10 supporters!", text: "Ten people have backed your campaigns.", next: "Next milestone: 50% funded on a live campaign." }
+          : { title: "🎉 First supporter!", text: "Your first contribution is in — thank them and post a short update.", next: "Next milestone: 10 supporters." };
+        return (
+          <section className="mt-6 rounded-2xl border border-teal-brand bg-teal-50 p-5"
+            aria-label="Milestone">
+            <h2 className="text-lg font-bold text-heading">{milestone.title}</h2>
+            <p className="mt-1 text-ink" dir="auto">{milestone.text}</p>
+            {milestone.next && <p className="mt-1 text-sm text-muted">{milestone.next}</p>}
+          </section>
+        );
+      })()}
       {t && (t.archivedRaised ?? 0) > 0 && (
         <p className="mt-3 text-sm text-muted">
           Total raised includes {formatUSD(t.archivedRaised ?? 0)} from

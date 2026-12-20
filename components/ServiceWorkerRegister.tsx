@@ -2,7 +2,8 @@
 import { useEffect } from "react";
 
 /** Loop 128: registers the offline-fallback service worker (production
- *  only). The worker is network-first and caches only /offline, so it
+ *  only). The worker is network-first and caches only the
+ *  self-contained /offline.html, so it
  *  can never serve stale pages or demo data. */
 export default function ServiceWorkerRegister() {
   useEffect(() => {

@@ -89,7 +89,7 @@ export default function MyContributionsPage() {
   }
 
   if (!data && !error)
-    return <p className="px-4 py-16 text-center text-muted">Loading your contributions…</p>;
+    return <p role="status" className="px-4 py-16 text-center text-muted">Loading your contributions…</p>;
 
   const t = data?.totals;
   return (

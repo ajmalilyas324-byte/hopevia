@@ -51,7 +51,7 @@ export default function AdminReportsPage() {
       </div>
     );
   if (!data)
-    return <p className="px-4 py-16 text-center text-muted">Loading reports…</p>;
+    return <p role="status" className="px-4 py-16 text-center text-muted">Loading reports…</p>;
 
   const maxWeek = Math.max(1, ...data.byWeek.map((w) => w.amount));
   const maxCat = Math.max(1, ...data.byCategory.map((c) => c.raised));

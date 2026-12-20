@@ -126,7 +126,7 @@ export default function AdminPage() {
       </div>
     );
   if (!data)
-    return <p className="px-4 py-16 text-center text-muted">Loading admin approvals…</p>;
+    return <p role="status" className="px-4 py-16 text-center text-muted">Loading admin approvals…</p>;
 
   const stats: Array<[string, string]> = [
     ["Total raised (demo)", formatUSD(data.metrics.totalRaised)],

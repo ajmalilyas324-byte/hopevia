@@ -35,9 +35,42 @@ export default async function HowItWorksPage() {
         progress within moments, but no real money moves and no card details are ever collected.
         A production version would connect a regulated payment provider such as Stripe.
       </p>
-      <Link href="/discover" className="mt-8 inline-block rounded-full bg-teal-brand px-8 py-3.5 font-bold text-white hover:bg-teal-dark">
-        Browse campaigns
-      </Link>
+      {/* UIR7: FAQ accordion (GoFundMe/Kickstarter help pattern) —
+          native <details>, no JavaScript, answers stay honest
+          about the demo payment step. */}
+      <h2 className="mt-12 text-2xl font-bold text-heading">Common questions</h2>
+      <div className="mt-4 space-y-3">
+        {[
+          { q: "Does real money move when I contribute?",
+            a: "No. This is a demo contribution — no real money, and no card details are ever collected. Your contribution is recorded so progress, supporters and notifications work exactly like the real thing." },
+          { q: "Can I contribute anonymously?",
+            a: "Yes. Tick the anonymous option when you contribute and the public supporters list shows “Anonymous” instead of your name. Organizers contributing to their own campaign are always labelled “Organizer”." },
+          { q: "Can a creator change the goal or end date after going live?",
+            a: "No — the goal, end date and category lock at approval, so supporters can trust what they saw. The story and photo can still be improved, and the page shows an “Edited after launch” note." },
+          { q: "What does “Verified creator” mean?",
+            a: "An admin has checked the creator and marked the account verified. It is shown on their campaigns so supporters can spot checked organizers quickly." },
+          { q: "What if a campaign looks wrong or misleading?",
+            a: "Use the Report link on the campaign page. An admin reviews reports and can archive the campaign; contributions to a removed campaign can be refunded in the records." },
+          { q: "What happens when the end date passes?",
+            a: "The campaign closes and stops accepting contributions. If it reached its goal it is marked Funded. Either way the creator keeps what was raised in the records." },
+        ].map((f) => (
+          <details key={f.q} className="group rounded-2xl border border-line bg-card px-6 py-4">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-bold text-heading [&::-webkit-details-marker]:hidden">
+              {f.q}
+              <span aria-hidden="true" className="shrink-0 text-teal-dark transition group-open:rotate-45">＋</span>
+            </summary>
+            <p className="mt-2 leading-relaxed text-muted">{f.a}</p>
+          </details>
+        ))}
+      </div>
+      <div className="mt-10 flex flex-wrap gap-3">
+        <Link href="/discover" className="inline-flex min-h-11 items-center rounded-full bg-teal-brand px-8 py-3.5 font-bold text-white hover:bg-teal-dark">
+          Browse campaigns
+        </Link>
+        <Link href="/create" className="inline-flex min-h-11 items-center rounded-full border border-line bg-card px-8 py-3.5 font-bold text-heading hover:border-teal-brand">
+          Start a campaign
+        </Link>
+      </div>
     </div>
   );
 }
