@@ -3,7 +3,7 @@ import { handle, readJson, readToken } from "@/lib/server/http";
 import { createCampaign, getMode, requireActor } from "@/lib/server/service";
 
 export async function POST(req: Request) {
-  return handle(async () => {
+  return handle(req, async () => {
     const token = readToken(req);
     const actor = await requireActor(token);
     const body = await readJson(req);

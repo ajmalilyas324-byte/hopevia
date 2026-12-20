@@ -2,8 +2,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { DEFAULT_BRANDING, type SiteBranding } from "../branding";
 import { seedCampaigns, seedContributions, seedUpdates } from "../data/seed";
 import type {
-  AppNotification, Campaign, CampaignStatusHistory, CampaignUpdate,
-  Contribution, Profile,
+  AdminAuditEntry, AppNotification, Campaign, CampaignReport,
+  CampaignStatusHistory, CampaignUpdate, Contribution, Profile,
 } from "../types";
 
 /**
@@ -35,6 +35,10 @@ export interface DemoStore {
   updates: CampaignUpdate[];
   history: CampaignStatusHistory[];
   notifications: AppNotification[];
+  /** Loop 162: user reports about campaigns (admin moderation queue). */
+  campaignReports: CampaignReport[];
+  /** Loop 166: admin user-action + branding audit trail. */
+  adminAuditLog: AdminAuditEntry[];
   /** Admin Branding settings (demo mode: in-memory, resets on restart). */
   branding: SiteBranding;
 }
@@ -179,7 +183,7 @@ function seedStore(): DemoStore {
         title: "Shelves ordered",
         body: "Thank you, supporters — the two low shelves are ordered and the rug arrives this week. Book list comes in the next update.",
         createdAt: ago(2), updatedAt: null }],
-    history, notifications,
+    history, notifications, campaignReports: [], adminAuditLog: [],
     branding: { ...DEFAULT_BRANDING },
   };
 }
@@ -226,6 +230,20 @@ export function expireCampaigns(store: DemoStore): number {
           `$${c.goalAmount.toLocaleString("en-US")} goal. Thank you to every supporter.`,
         isRead: false, createdAt: nowIso(),
       });
+      // Loop 140: supporters hear about the expiry close too
+      // (distinct completed contributors, creator excluded).
+      const supporterIds = [...new Set(store.contributions
+        .filter((k) => k.campaignId === c.id && k.status === "completed")
+        .map((k) => k.userId))].filter((uid) => uid !== c.creatorId);
+      for (const uid of supporterIds)
+        store.notifications.push({
+          id: newId(), userId: uid, campaignId: c.id,
+          type: "campaign_closed", title: "Campaign closed",
+          body: `“${c.title}” reached its end date and is now closed. ` +
+            "Thank you for supporting it — your record stays in " +
+            "My Contributions.",
+          isRead: false, createdAt: nowIso(),
+        });
     }
   }
   return closed;

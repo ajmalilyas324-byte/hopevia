@@ -38,6 +38,12 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Loop 107 Note: do not advertise the framework in a header.
+  poweredByHeader: false,
+  // Loop 149: middleware owns URL normalisation (case/slashes/index)
+  // in ONE 308 hop; Next's built-in trailing-slash redirect ran first
+  // and turned /DISCOVER/ into a two-hop /DISCOVER -> /discover.
+  skipTrailingSlashRedirect: true,
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

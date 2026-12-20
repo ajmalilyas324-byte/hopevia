@@ -142,7 +142,7 @@ check("creator latest: anonymous masked, message kept on named one",
 // --- Campaign updates owner-only ---
 r = await supporter(`/api/campaigns/${camp.id}/updates`, { method: "POST",
   body: JSON.stringify({ title: "Not mine", body: "A non-owner must not post updates." }) });
-check("non-owner post update -> 403", r.status === 403);
+check("non-owner post update -> 404 (Loop194)", r.status === 404);
 r = await creator(`/api/campaigns/${camp.id}/updates`, { method: "POST",
   body: JSON.stringify({ title: "Hi", body: "short" }) });
 check("owner update too short -> 400 validation", r.status === 400);
@@ -157,9 +157,9 @@ r = await guest(`/api/campaigns/${camp.id}/updates`);
 check("public updates list API", r.status === 200 && r.body.updates.length === 1);
 r = await supporter(`/api/campaigns/${camp.id}/updates/${updateId}`, { method: "PATCH",
   body: JSON.stringify({ title: "Hijacked title", body: "Non-owner edit must be blocked here." }) });
-check("non-owner edit update -> 403", r.status === 403);
+check("non-owner edit update -> 404 (Loop194)", r.status === 404);
 r = await supporter(`/api/campaigns/${camp.id}/updates/${updateId}`, { method: "DELETE" });
-check("non-owner delete update -> 403", r.status === 403);
+check("non-owner delete update -> 404 (Loop194)", r.status === 404);
 r = await creator(`/api/campaigns/${camp.id}/updates/${updateId}`, { method: "PATCH",
   body: JSON.stringify({ title: "First kits delivered",
     body: "Update: the first 20 school kits were delivered today. Photos with the admin team." }) });

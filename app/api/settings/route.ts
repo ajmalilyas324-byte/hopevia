@@ -4,7 +4,7 @@ import { getMode, requireActor, updateProfileName } from "@/lib/server/service";
 
 /** Settings: update your own display name (role/verified stay admin-only). */
 export async function PATCH(req: Request) {
-  return handle(async () => {
+  return handle(req, async () => {
     const token = readToken(req);
     const actor = await requireActor(token);
     const result = await updateProfileName(token!, actor, await readJson(req));

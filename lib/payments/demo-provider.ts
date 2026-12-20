@@ -17,7 +17,10 @@ export class DemoPaymentProvider implements PaymentProvider {
 
   async createIntent(input: Parameters<PaymentProvider["createIntent"]>[0])
     : Promise<ContributionIntent> {
-    if (!Number.isFinite(input.amount) || input.amount < MIN_AMOUNT)
+    // Loop 197: Infinity is not "at least $1" — name the real problem.
+    if (!Number.isFinite(input.amount))
+      throw new Error("Amount is not a valid number.");
+    if (input.amount < MIN_AMOUNT)
       throw new Error("Please enter an amount of at least $1.");
     if (input.amount > MAX_AMOUNT)
       throw new Error("Demo contributions are limited to $100,000.");

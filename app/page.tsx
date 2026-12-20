@@ -1,17 +1,32 @@
 import Link from "next/link";
 import CampaignCard from "@/components/CampaignCard";
 import ConfigNotice from "@/components/ConfigNotice";
+import { CATEGORIES } from "@/lib/categories";
 import { getMode } from "@/lib/config";
 import { getRepository } from "@/lib/data/repository";
 import { formatUSD, supporterLabel } from "@/lib/progress";
 
-// Speed: serve a ready copy, refreshed at most every 30 seconds.
+// Speed: the HTML renders per request (searchParams / slug), so
+// it is never a cached copy; the public data fetch underneath is
+// cached 30s and cleared at once by any successful write
+// (Loop 190, lib/cache-tags.ts).
 export const revalidate = 30;
+
+// Loop 149: canonical address, so duplicate-URL variants never split
+// search ranking (middleware also 308-redirects them here).
+export const metadata = { alternates: { canonical: "/" } };
 
 export default async function HomePage({
   searchParams,
-}: { searchParams: Promise<{ category?: string }> }) {
-  const { category } = await searchParams;
+}: { searchParams: Promise<{ category?: string | string[] }> }) {
+  const rawCategory = (await searchParams).category;
+  // Loop 147 (same class as Discover): whitelist the category — a bogus
+  // ?category= falls back to "All" with its pill highlighted, and case/
+  // spaces fold the same way the data layer already did for results.
+  const normalized = (Array.isArray(rawCategory) ? rawCategory[0] : rawCategory)
+    ?.trim().toLowerCase();
+  const category = CATEGORIES.some((c) => c.slug === normalized)
+    ? normalized : undefined;
   if (getMode() === "unconfigured") return <ConfigNotice />;
   const repo = getRepository();
   const [categories, page, stats] = await Promise.all([
@@ -28,8 +43,8 @@ export default async function HomePage({
         <p className="mx-auto mt-3 max-w-xl text-lg text-muted">
           Support real campaigns for education, health and community.
         </p>
-        <form action="/discover" method="get"
-          className="mx-auto mt-7 flex max-w-xl items-center gap-2 rounded-full border border-line bg-card p-1.5 shadow-sm">
+        <form action="/discover" method="get" role="search"
+          className="mx-auto mt-7 flex max-w-xl items-center gap-2 rounded-full border border-line bg-card p-1.5 shadow-sm focus-within:border-teal-brand focus-within:ring-2 focus-within:ring-teal-brand/30">
           <input name="q" type="search" placeholder="Search campaigns…"
             aria-label="Search campaigns"
             className="min-w-0 flex-1 bg-transparent px-4 py-2.5 outline-none" />
@@ -39,12 +54,15 @@ export default async function HomePage({
           </button>
         </form>
         <div className="mt-6 flex flex-wrap justify-center gap-2" id="categories">
-          <Link href="/"
+          <Link href="/" aria-current={!category ? "true" : undefined}
             className={`rounded-full px-5 py-2.5 font-semibold ${!category ? "bg-navy text-white" : "border border-line bg-card text-muted"}`}>
             All
           </Link>
-          {categories.slice(0, 4).map((c) => (
-            <Link key={c.id} href={`/?category=${c.slug}`}
+           {/* Loop 159: all six categories, not slice(0,4) — two categories'
+              campaigns were unreachable from home, and which two depended
+              on backend ordering. Chips wrap (flex-wrap above). */}
+          {categories.map((c) => (
+            <Link key={c.id} href={`/?category=${c.slug}`} aria-current={category === c.slug ? "true" : undefined}
               className={`rounded-full px-5 py-2.5 font-semibold ${category === c.slug ? "bg-navy text-white" : "border border-line bg-card text-muted"}`}>
               {c.name}
             </Link>
@@ -72,7 +90,7 @@ export default async function HomePage({
           <span className="mx-2 text-muted">•</span>
           {formatUSD(stats.raised)} raised
           <span className="mx-2 text-muted">•</span>
-          {stats.campaignsFunded.toLocaleString("en-US")} campaign{stats.campaignsFunded === 1 ? "" : "s"} funded
+          {`${stats.campaignsFunded.toLocaleString("en-US")} campaign${stats.campaignsFunded === 1 ? "" : "s"} funded`}
         </p>
         <p className="mt-2 text-sm text-muted">
           {stats.isSampleData ? "Sample demo data — " : ""}

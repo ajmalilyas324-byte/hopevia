@@ -2,17 +2,19 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import LinkedText from "@/components/LinkedText";
 import StatusBadge from "@/components/StatusBadge";
 import { api, fetchMe } from "@/lib/client/api";
-import { formatUSD, supporterLabel } from "@/lib/progress";
+import { daysLeftLabel, formatUSD, supporterLabel } from "@/lib/progress";
 import type { CampaignWithProgress } from "@/lib/types";
 
 interface DashboardData {
   totals: {
-    raised: number; supporters: number; contributions: number;
+    raised: number; archivedRaised?: number;
+    supporters: number; contributions: number;
     campaigns: number; live: number; funded: number; pending: number;
   };
-  weekly: Array<{ weekStart: string; label: string; amount: number; count: number }>;
+  weekly: Array<{ weekStart: string; label: string; rangeLabel?: string; amount: number; count: number }>;
   latest: Array<{
     id: string; amount: number; message: string | null;
     supporterName: string; isAnonymous: boolean; createdAt: string;
@@ -84,6 +86,12 @@ export default function CreatorDashboardPage() {
           ))}
         </section>
       )}
+      {t && (t.archivedRaised ?? 0) > 0 && (
+        <p className="mt-3 text-sm text-muted">
+          Total raised includes {formatUSD(t.archivedRaised ?? 0)} from
+          archived campaigns.
+        </p>
+      )}
 
       <div className="mt-6 grid min-w-0 gap-6 lg:grid-cols-2">
         <section className="min-w-0 rounded-2xl border border-line bg-card p-5 shadow-sm"
@@ -91,7 +99,7 @@ export default function CreatorDashboardPage() {
           <h2 className="text-lg font-bold text-heading">Contributions — last 8 weeks</h2>
           <p className="mt-1 text-sm text-muted">Completed demo contributions to your campaigns, per week.</p>
           <div className="mt-5 flex h-44 items-end gap-2" role="img"
-            aria-label={`Weekly amounts: ${data?.weekly.map((w) => `${w.label} ${formatUSD(w.amount)}`).join(", ")}`}>
+            aria-label={`Weekly amounts: ${data?.weekly.map((w) => `${w.rangeLabel ?? w.label} ${formatUSD(w.amount)}`).join(", ")}`}>
             {data?.weekly.map((w) => (
               <div key={w.weekStart} className="flex min-w-0 flex-1 flex-col items-center gap-1">
                 <span className="text-[11px] font-bold text-teal-dark">
@@ -99,8 +107,8 @@ export default function CreatorDashboardPage() {
                 </span>
                 <div className="w-full rounded-t-lg bg-teal-brand"
                   style={{ height: `${Math.max(3, (w.amount / maxWeek) * 110)}px` }}
-                  title={`Week of ${w.label}: ${formatUSD(w.amount)} from ${w.count} contribution${w.count === 1 ? "" : "s"}`} />
-                <span className="whitespace-nowrap text-[10px] text-muted sm:text-[11px]">{w.label}</span>
+                  title={`${w.rangeLabel ?? w.label}: ${formatUSD(w.amount)} from ${w.count} contribution${w.count === 1 ? "" : "s"}`} />
+                <span className="text-center text-[10px] leading-tight text-muted sm:text-[11px]">{w.label}</span>
               </div>
             ))}
           </div>
@@ -122,18 +130,18 @@ export default function CreatorDashboardPage() {
                 <li key={c.id} className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="font-semibold text-ink">
-                      {c.isAnonymous ? "Anonymous" : c.supporterName}
+                      <span dir="auto">{c.isAnonymous ? "Anonymous" : c.supporterName}</span>
                       {c.isOrganizer && !c.isAnonymous && (
                         <span className="ml-2 rounded-full bg-teal-50 px-2 py-0.5 align-middle text-xs font-bold text-teal-dark">
                           Organizer
                         </span>
                       )}
-                      <span className="font-normal text-muted"> · {c.campaignTitle}</span>
+                      <span className="font-normal text-muted"> · <span dir="auto">{c.campaignTitle}</span></span>
                     </p>
                     <p className="text-sm text-muted">
                       {new Date(c.createdAt).toLocaleDateString("en-US",
                         { month: "long", day: "numeric", year: "numeric" })}
-                      {c.message ? ` · “${c.message}”` : ""}
+                      {c.message ? <> · <span dir="auto">“<LinkedText text={c.message} />”</span></> : ""}
                     </p>
                   </div>
                   <span className="shrink-0 font-bold text-teal-dark">{formatUSD(c.amount)}</span>
@@ -166,11 +174,11 @@ export default function CreatorDashboardPage() {
             {data?.campaigns.map((c) => (
               <li key={c.id} className="py-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="min-w-0 font-bold text-heading">{c.title}</p>
+                  <p dir="auto" className="min-w-0 font-bold text-heading">{c.title}</p>
                   <StatusBadge status={c.status} />
                 </div>
                 <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-line"
-                  role="progressbar" aria-valuenow={c.percent} aria-valuemin={0} aria-valuemax={100}>
+                  role="progressbar" aria-valuenow={Math.min(100, c.percent)} aria-valuemin={0} aria-valuemax={100}>
                   <div className="h-full rounded-full bg-teal-brand"
                     style={{ width: `${Math.min(100, c.percent)}%` }} />
                 </div>
@@ -179,15 +187,15 @@ export default function CreatorDashboardPage() {
                     <span className="font-bold text-ink">{formatUSD(c.raised)}</span>
                     {" "}of {formatUSD(c.goalAmount)} · {c.percent}% · {supporterLabel(c.supporters)}
                     {c.status === "live" || c.status === "funded"
-                      ? ` · ${c.daysLeft} days left` : ""}
+                      ? ` · ${daysLeftLabel(c.daysLeft)}` : ""}
                   </span>
                   <span className="flex gap-4 font-bold">
                     {["live", "funded", "closed"].includes(c.status) && (
-                      <Link href={`/campaigns/${c.slug}`} className="text-teal-dark">
+                      <Link href={`/campaigns/${c.slug}`} className="inline-flex min-h-11 items-center text-teal-dark">
                         View / post update
                       </Link>
                     )}
-                    <Link href={`/my-campaigns/${c.id}/edit`} className="text-teal-dark">Edit</Link>
+                    <Link href={`/my-campaigns/${c.id}/edit`} className="inline-flex min-h-11 items-center text-teal-dark">Edit</Link>
                   </span>
                 </div>
               </li>

@@ -13,26 +13,39 @@ export default function ThemeToggle() {
     setDark(document.documentElement.classList.contains("dark"));
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     const onChange = () => {
-      const saved = window.localStorage.getItem(KEY);
+      let saved: string | null = null;
+      try { saved = window.localStorage.getItem(KEY); } catch { /* storage blocked: follow system */ }
       if (saved !== "light" && saved !== "dark") {
         document.documentElement.classList.toggle("dark", mq.matches);
         setDark(mq.matches);
       }
     };
     mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
+    // Loop 127: theme flipped in another tab — follow without reload.
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== KEY) return;
+      const next = e.newValue === "dark";
+      document.documentElement.classList.toggle("dark", next);
+      setDark(next);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => {
+      mq.removeEventListener("change", onChange);
+      window.removeEventListener("storage", onStorage);
+    };
   }, []);
   function flip() {
     const next = !dark;
     setDark(next);
     document.documentElement.classList.toggle("dark", next);
-    window.localStorage.setItem(KEY, next ? "dark" : "light");
+    try { window.localStorage.setItem(KEY, next ? "dark" : "light"); }
+    catch { /* storage blocked: choice applies for this visit only */ }
   }
   return (
-    <button type="button" onClick={flip}
+    <button type="button" onClick={flip} aria-pressed={dark}
       aria-label={dark ? "Dark appearance. Tap for light." : "Light appearance. Tap for dark."}
       title={dark ? "Tap for light appearance" : "Tap for dark appearance"}
-      className="flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-line px-3 text-sm font-semibold text-heading">
+      className="flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-line px-2 text-sm font-semibold text-heading min-[360px]:px-3">
       {dark ? (
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
           stroke="currentColor" strokeWidth="2" aria-hidden="true">

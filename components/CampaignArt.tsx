@@ -23,7 +23,7 @@ function Motif({ slug }: { slug: string }) {
 export default function CampaignArt({ categorySlug, categoryName, large = false }:
   { categorySlug: string; categoryName: string; large?: boolean }) {
   return (
-    <div className={`relative flex items-center justify-center overflow-hidden bg-gradient-to-br ${gradients[categorySlug] ?? gradients.community} ${large ? "h-64 sm:h-80" : "h-40"}`}>
+    <div className={`relative flex print:hidden items-center justify-center overflow-hidden bg-gradient-to-br ${gradients[categorySlug] ?? gradients.community} ${large ? "h-64 sm:h-80" : "h-40"}`}>
       <span className="absolute left-4 top-4 rounded-full bg-card px-3 py-1 text-xs font-bold text-heading">{categoryName}</span>
       <span className="absolute right-6 top-6 h-10 w-10 rounded-full bg-[#ffd97a]" aria-hidden="true" />
       <Motif slug={categorySlug} />

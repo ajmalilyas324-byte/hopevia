@@ -76,6 +76,27 @@ for (const [label, patch] of [
   ["logo SVG with script", {
     logoUrl: "data:image/svg+xml;base64," +
       Buffer.from('<svg onload="alert(1)"></svg>').toString("base64") }],
+  ["logo SVG entity-encoded handler", {
+    logoUrl: "data:image/svg+xml;base64," +
+      Buffer.from('<svg &#111;nload="alert(1)"></svg>').toString("base64") }],
+  ["logo SVG slash handler", {
+    logoUrl: "data:image/svg+xml;base64," +
+      Buffer.from('<svg/onload="alert(1)"></svg>').toString("base64") }],
+  ["logo SVG foreignObject", {
+    logoUrl: "data:image/svg+xml;base64," +
+      Buffer.from("<svg><foreignObject><body/></foreignObject></svg>").toString("base64") }],
+  ["logo SVG external image", {
+    logoUrl: "data:image/svg+xml;base64," +
+      Buffer.from('<svg><image href="https://example.com/x.png"/></svg>').toString("base64") }],
+  ["logo SVG style import", {
+    logoUrl: "data:image/svg+xml;base64," +
+      Buffer.from("<svg><style>@import 'https://example.com/x.css';</style></svg>").toString("base64") }],
+  ["logo SVG doctype entity", {
+    logoUrl: "data:image/svg+xml;base64," +
+      Buffer.from('<!DOCTYPE svg [<!ENTITY x "y">]><svg/>').toString("base64") }],
+  ["logo URL with credentials", { logoUrl: "https://user:pass@example.com/logo.png" }],
+  ["logo URL with space", { logoUrl: "https://example.com/my logo.png" }],
+  ["colour too light for white text", { primaryColor: "#ffffff" }],
 ]) {
   r = await post(admin, { ...DEFAULTS, ...patch });
   check(`admin POST invalid (${label}) -> 400`, r.status === 400,
@@ -123,6 +144,11 @@ const bigDataUrl = "data:image/png;base64," +
   Buffer.alloc(210 * 1024, 1).toString("base64");
 r = await post(admin, { ...DEFAULTS, logoUrl: bigDataUrl });
 check("oversized logo upload -> 400", r.status === 400, `status=${r.status}`);
+
+// A plain SVG logo (shapes only) is still accepted.
+r = await post(admin, { ...DEFAULTS, logoUrl: "data:image/svg+xml;base64," +
+  Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10" fill="#009688"/></svg>').toString("base64") });
+check("plain SVG logo OK", r.status === 200, `status=${r.status}`);
 
 // Restore defaults for any suite that runs after this one.
 r = await post(admin, DEFAULTS);

@@ -87,12 +87,12 @@ r = await other("/api/auth/login", { method: "POST",
   body: JSON.stringify({ email: "other@hopevia.demo", password: "demo1234" }) });
 check("other demo user login", r.status === 200);
 r = await other(`/api/campaigns/${camp.id}`);
-check("non-owner open edit -> 403", r.status === 403);
+check("non-owner open edit -> 404 (Loop194, no existence oracle)", r.status === 404);
 r = await other(`/api/campaigns/${camp.id}`, { method: "PATCH",
   body: JSON.stringify({ ...campaignBody({ title: "Hijacked title here" }), action: "save" }) });
-check("non-owner edit -> 403", r.status === 403);
+check("non-owner edit -> 404 (Loop194)", r.status === 404);
 r = await other(`/api/campaigns/${camp.id}`, { method: "DELETE" });
-check("non-owner delete -> 403", r.status === 403);
+check("non-owner delete -> 404 (Loop194)", r.status === 404);
 r = await other("/api/admin/overview");
 check("non-admin admin overview -> 403", r.status === 403);
 

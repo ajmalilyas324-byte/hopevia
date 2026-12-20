@@ -32,3 +32,19 @@ export function darkerShade(hex: string): string {
   const r = scale((n >> 16) & 255), g = scale((n >> 8) & 255), b = scale(n & 255);
   return `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
 }
+
+/** WCAG AA for normal text: white button/link text on the darker
+ * shade must reach this, or the colour is too light (Loop 134). */
+export const MIN_BRAND_CONTRAST = 4.5;
+
+/** Contrast ratio of white text on darkerShade(hex). */
+export function contrastWithWhite(hex: string): number {
+  const n = parseInt(darkerShade(hex).slice(1), 16);
+  const lin = (v: number) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  };
+  const lum = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) +
+    0.0722 * lin(n & 255);
+  return 1.05 / (lum + 0.05);
+}

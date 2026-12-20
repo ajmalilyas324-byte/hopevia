@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import CharCount from "@/components/CharCount";
 import { api, fetchMe, notifyAuthChanged } from "@/lib/client/api";
 import type { Profile } from "@/lib/types";
 
@@ -13,6 +14,10 @@ export default function SettingsPage() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [emailPassword, setEmailPassword] = useState("");
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteConfirm, setDeleteConfirm] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState("");
@@ -59,12 +64,70 @@ export default function SettingsPage() {
     } finally { setBusy(""); }
   }
 
+  async function saveEmail(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy("email"); setError(""); setNotice("");
+    try {
+      const res = await api<{ profile: Profile; message: string }>(
+        "/api/settings/email", {
+          method: "POST",
+          body: JSON.stringify({ email: newEmail, currentPassword: emailPassword }),
+        });
+      setProfile(res.profile);
+      setNotice(res.message);
+      setNewEmail(""); setEmailPassword("");
+      notifyAuthChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong.");
+    } finally { setBusy(""); }
+  }
+
+  async function downloadData() {
+    setBusy("export"); setError(""); setNotice("");
+    try {
+      const res = await fetch("/api/me/export", { cache: "no-store" });
+      if (!res.ok) throw new Error("Download failed. Please try again.");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "hopevia-my-data.json";
+      a.click();
+      URL.revokeObjectURL(url);
+      setNotice("Your data file has been downloaded.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong.");
+    } finally { setBusy(""); }
+  }
+
+  async function deleteAccount(e: React.FormEvent) {
+    e.preventDefault();
+    if (!window.confirm(
+      "Delete your account for good? Your name and messages are removed, " +
+      "draft campaigns deleted and other campaigns archived. " +
+      "This cannot be undone.")) return;
+    setBusy("delete"); setError(""); setNotice("");
+    try {
+      await api<{ message: string }>("/api/me/delete", {
+        method: "POST",
+        body: JSON.stringify({
+          currentPassword: deletePassword, confirm: deleteConfirm,
+        }),
+      });
+      notifyAuthChanged();
+      router.replace("/");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong.");
+      setBusy("");
+    }
+  }
+
   if (error && !profile)
     return (
       <div className="mx-auto max-w-2xl px-4 py-16 text-center">
         <h1 className="text-3xl font-bold text-heading">Settings</h1>
         <p role="alert" className="mt-5 rounded-2xl bg-red-50 px-6 py-8 font-medium text-red-700">{error}</p>
-        <Link href="/login?next=/settings" className="mt-5 inline-block font-bold text-teal-dark">
+        <Link href="/login?next=/settings" className="mt-5 inline-flex min-h-11 items-center font-bold text-teal-dark">
           Sign in →
         </Link>
       </div>
@@ -73,7 +136,7 @@ export default function SettingsPage() {
     return <p className="px-4 py-16 text-center text-muted">Loading settings…</p>;
 
   const inputCls =
-    "mt-1.5 w-full rounded-xl border border-line bg-page px-4 py-3 outline-none focus:border-teal-brand";
+    "mt-1.5 w-full rounded-xl border border-line bg-page px-4 py-3 text-base outline-none focus:border-teal-brand";
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">
@@ -116,15 +179,50 @@ export default function SettingsPage() {
           <label className="block text-sm font-bold text-heading" htmlFor="settings-name">
             Display name
           </label>
-          <input id="settings-name" value={name} maxLength={80}
+          <input id="settings-name" name="name" dir="auto" required value={name}
             onChange={(e) => setName(e.target.value)} className={inputCls}
             autoComplete="name" />
+          <CharCount value={name} max={80} />
           <p className="mt-1.5 text-sm text-muted">
-            Shown on your campaigns and contributions.
+            Shown on your campaigns and contributions. If you change it, past contributions that used your old name update too; a different name you typed for one contribution stays as typed.
           </p>
           <button type="submit" disabled={busy === "name" || name.trim() === profile.name}
             className="mt-4 rounded-full bg-teal-brand px-6 py-3 font-bold text-white hover:bg-teal-dark disabled:opacity-60">
             Save name
+          </button>
+        </form>
+      </section>
+
+      <section className="mt-6 rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6"
+        aria-label="Email">
+        <h2 className="text-xl font-bold text-heading">Change email</h2>
+        <p className="mt-1 text-sm text-muted">
+          {mode === "demo"
+            ? "Demo account email — changed in the local demo store only."
+            : "A confirmation link is sent to the new email. Your sign-in email changes only after you open that link."}
+          {" "}Your current password is required.
+        </p>
+        <form onSubmit={saveEmail} className="mt-4 space-y-4">
+          <div>
+            <label className="block text-sm font-bold text-heading" htmlFor="new-email">
+              New email
+            </label>
+            <input id="new-email" required name="email" type="email" value={newEmail}
+              onChange={(e) => setNewEmail(e.target.value)} className={inputCls}
+              autoComplete="email" placeholder="you@example.com" />
+          </div>
+          <div>
+            <label className="block text-sm font-bold text-heading" htmlFor="email-current-password">
+              Current password
+            </label>
+            <input id="email-current-password" required name="current-password"
+              type="password" value={emailPassword}
+              onChange={(e) => setEmailPassword(e.target.value)} className={inputCls}
+              autoComplete="current-password" />
+          </div>
+          <button type="submit" disabled={busy === "email"}
+            className="rounded-full bg-teal-brand px-6 py-3 font-bold text-white hover:bg-teal-dark disabled:opacity-60">
+            Change email
           </button>
         </form>
       </section>
@@ -142,15 +240,15 @@ export default function SettingsPage() {
             <label className="block text-sm font-bold text-heading" htmlFor="current-password">
               Current password
             </label>
-            <input id="current-password" type="password" value={currentPassword}
+            <input id="current-password" required name="current-password" type="password" value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)} className={inputCls}
               autoComplete="current-password" />
           </div>
           <div>
             <label className="block text-sm font-bold text-heading" htmlFor="new-password">
-              New password (at least 8 characters)
+              New password (8–72 characters)
             </label>
-            <input id="new-password" type="password" value={newPassword}
+            <input id="new-password" required name="new-password" type="password" value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)} className={inputCls}
               autoComplete="new-password" />
           </div>
@@ -158,7 +256,7 @@ export default function SettingsPage() {
             <label className="block text-sm font-bold text-heading" htmlFor="confirm-password">
               Confirm new password
             </label>
-            <input id="confirm-password" type="password" value={confirmPassword}
+            <input id="confirm-password" required name="confirm-password" type="password" value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)} className={inputCls}
               autoComplete="new-password" />
           </div>
@@ -169,11 +267,61 @@ export default function SettingsPage() {
         </form>
       </section>
 
+      <section className="mt-6 rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6"
+        aria-label="Your data">
+        <h2 className="text-xl font-bold text-heading">Your data</h2>
+        <p className="mt-1 text-sm text-muted">
+          Download everything stored about you — profile, campaigns,
+          contributions and notifications — as one JSON file. See the{" "}
+          <Link href="/privacy" className="font-bold text-teal-dark">Privacy page</Link>{" "}
+          for what is stored and what other people can see.
+        </p>
+        <button type="button" onClick={downloadData} disabled={busy === "export"}
+          className="mt-4 rounded-full bg-teal-brand px-6 py-3 font-bold text-white hover:bg-teal-dark disabled:opacity-60">
+          Download my data
+        </button>
+      </section>
+
+      <section className="mt-6 rounded-2xl border border-red-200 bg-card p-5 shadow-sm sm:p-6"
+        aria-label="Delete account">
+        <h2 className="text-xl font-bold text-red-700">Delete my account</h2>
+        <p className="mt-1 text-sm text-muted">
+          This cannot be undone. Your name becomes &ldquo;Deleted
+          user&rdquo;, your supporter messages are removed, draft
+          campaigns are deleted and your other campaigns are archived
+          (supporters keep their contribution records and totals).
+          Enter your password and type DELETE to confirm.
+        </p>
+        <form onSubmit={deleteAccount} className="mt-4 space-y-4">
+          <div>
+            <label className="block text-sm font-bold text-heading" htmlFor="delete-password">
+              Current password
+            </label>
+            <input id="delete-password" required name="delete-password" type="password"
+              value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)}
+              className={inputCls} autoComplete="current-password" />
+          </div>
+          <div>
+            <label className="block text-sm font-bold text-heading" htmlFor="delete-confirm">
+              Type DELETE to confirm
+            </label>
+            <input id="delete-confirm" required name="delete-confirm" type="text"
+              value={deleteConfirm} onChange={(e) => setDeleteConfirm(e.target.value)}
+              className={inputCls} autoComplete="off" placeholder="DELETE" />
+          </div>
+          <button type="submit"
+            disabled={busy === "delete" || deleteConfirm !== "DELETE"}
+            className="rounded-full bg-red-600 px-6 py-3 font-bold text-white hover:bg-red-700 disabled:opacity-60">
+            Delete my account
+          </button>
+        </form>
+      </section>
+
       <p className="mt-6 flex flex-wrap gap-4 text-sm font-bold text-teal-dark">
-        <Link href="/dashboard">Dashboard</Link>
-        <Link href="/my-campaigns">My campaigns</Link>
-        <Link href="/my-contributions">My Contributions</Link>
-        {profile.role === "admin" && <Link href="/admin">Admin</Link>}
+        <Link href="/dashboard" className="inline-flex min-h-11 items-center">Dashboard</Link>
+        <Link href="/my-campaigns" className="inline-flex min-h-11 items-center">My campaigns</Link>
+        <Link href="/my-contributions" className="inline-flex min-h-11 items-center">My Contributions</Link>
+        {profile.role === "admin" && <Link href="/admin" className="inline-flex min-h-11 items-center">Admin</Link>}
       </p>
     </div>
   );

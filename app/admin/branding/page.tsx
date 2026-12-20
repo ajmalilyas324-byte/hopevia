@@ -3,12 +3,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import AdminNav from "@/components/AdminNav";
-import { HEX_COLOR_RE, type SiteBranding } from "@/lib/branding";
+import CharCount from "@/components/CharCount";
+import {
+  HEX_COLOR_RE, MIN_BRAND_CONTRAST, contrastWithWhite, type SiteBranding,
+} from "@/lib/branding";
 import { api, fetchMe } from "@/lib/client/api";
 
 const MAX_LOGO_BYTES = 200 * 1024;
 const inputCls =
-  "mt-1.5 w-full rounded-xl border border-line bg-card px-4 py-3 text-ink outline-none focus:border-teal-brand";
+  "mt-1.5 w-full rounded-xl border border-line bg-card px-4 py-3 text-base text-ink outline-none focus:border-teal-brand";
 
 export default function AdminBrandingPage() {
   const router = useRouter();
@@ -21,6 +24,9 @@ export default function AdminBrandingPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  // Loop 186: preview of a broken logo shows the initial fallback +
+  // a clear warning, never a broken-image icon. Keyed by src.
+  const [failedPreviewSrc, setFailedPreviewSrc] = useState<string | null>(null);
 
   const applyBranding = useCallback((b: SiteBranding) => {
     setSiteName(b.siteName);
@@ -95,7 +101,7 @@ export default function AdminBrandingPage() {
       <div className="mx-auto max-w-2xl px-4 py-16 text-center">
         <h1 className="text-3xl font-bold text-heading">Admin branding</h1>
         <p role="alert" className="mt-5 rounded-2xl bg-red-50 px-6 py-8 font-medium text-red-700">{error}</p>
-        <Link href="/my-campaigns" className="mt-5 inline-block font-bold text-teal-dark">
+        <Link href="/my-campaigns" className="mt-5 inline-flex min-h-11 items-center font-bold text-teal-dark">
           ← Back to My campaigns
         </Link>
       </div>
@@ -131,9 +137,10 @@ export default function AdminBrandingPage() {
         aria-label="Live preview">
         <h2 className="text-sm font-bold uppercase tracking-wide text-muted">Preview</h2>
         <div className="mt-3 flex flex-wrap items-center gap-3 border-b border-line pb-4">
-          {previewLogo ? (
+          {previewLogo && failedPreviewSrc !== previewLogo ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={previewLogo} alt="" className="h-10 w-10 rounded-xl object-cover" />
+            <img src={previewLogo} alt="" className="h-10 w-10 rounded-xl object-cover"
+              onError={() => setFailedPreviewSrc(previewLogo)} />
           ) : (
             <span className="flex h-10 w-10 items-center justify-center rounded-xl text-xl font-bold text-white"
               style={{ backgroundColor: previewColor }}>
@@ -143,6 +150,12 @@ export default function AdminBrandingPage() {
           <span className="max-w-56 truncate text-xl font-bold text-heading">
             {siteName || "Site name"}
           </span>
+          {previewLogo && failedPreviewSrc === previewLogo && (
+            <span role="alert" className="text-sm font-semibold text-red-700">
+              Logo could not be loaded — check the image URL or file.
+              The first letter of the site name will be shown instead.
+            </span>
+          )}
           <span className="rounded-full px-4 py-2.5 font-semibold text-white"
             style={{ backgroundColor: previewColor }}>
             Start a campaign
@@ -161,19 +174,20 @@ export default function AdminBrandingPage() {
         onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <div>
           <label htmlFor="branding-name" className="font-bold text-heading">Site name</label>
-          <input id="branding-name" className={inputCls} value={siteName}
-            maxLength={40} required
+          <input id="branding-name" dir="auto" className={inputCls} value={siteName}
+            required
             onChange={(e) => setSiteName(e.target.value)}
             placeholder="Hopevia" />
-          <p className="mt-1 text-sm text-muted">1–40 characters. Shown in the header, footer and browser tab.</p>
+          <CharCount value={siteName} max={40} min={1} />
+          <p className="mt-1 text-sm text-muted">Shown in the header, footer and browser tab.</p>
         </div>
         <div>
           <label htmlFor="branding-tagline" className="font-bold text-heading">Tagline</label>
-          <input id="branding-tagline" className={inputCls} value={tagline}
-            maxLength={80}
+          <input id="branding-tagline" dir="auto" className={inputCls} value={tagline}
             onChange={(e) => setTagline(e.target.value)}
             placeholder="Small help. Big change." />
-          <p className="mt-1 text-sm text-muted">Up to 80 characters. Shown in the footer and browser tab.</p>
+          <CharCount value={tagline} max={80} />
+          <p className="mt-1 text-sm text-muted">Shown in the footer and browser tab.</p>
         </div>
         <div>
           <label htmlFor="branding-logo-file" className="font-bold text-heading">Logo image</label>
@@ -188,17 +202,20 @@ export default function AdminBrandingPage() {
           <label htmlFor="branding-logo-url" className="mt-4 block font-bold text-heading">
             …or logo image URL
           </label>
-          <input id="branding-logo-url" className={inputCls} value={logoUrlText}
-            maxLength={500} inputMode="url"
+          <input id="branding-logo-url" name="logoUrl" type="url" className={inputCls} value={logoUrlText}
+            inputMode="url"
             onChange={(e) => { setLogoUrlText(e.target.value); setUploadedLogo(null); }}
             placeholder="https://example.com/logo.png" />
+          <CharCount value={logoUrlText} max={500} raw />
           <p className="mt-1 text-sm text-muted">
-            Must start with https://. Leave both empty to use the first
+            Must start with https:// and be a public image URL (no
+            username, password or token in it — it shows on the site).
+            Leave both empty to use the first
             letter of the site name as the logo.
           </p>
           {(uploadedLogo || logoUrlText.trim()) && (
             <button type="button"
-              className="mt-3 rounded-full border-2 border-line px-4 py-2 text-sm font-bold text-heading"
+              className="mt-3 rounded-full border-2 border-line px-4 py-3 text-sm font-bold text-heading"
               onClick={() => { setUploadedLogo(null); setLogoUrlText(""); }}>
               Remove logo
             </button>
@@ -220,7 +237,16 @@ export default function AdminBrandingPage() {
           <p className="mt-1 text-sm text-muted">
             Buttons and highlights use this colour; a slightly darker
             shade is used automatically when a button is pressed/hovered.
+            Very light colours are not accepted, so white button text
+            stays readable.
           </p>
+          {HEX_COLOR_RE.test(primaryColor) &&
+            contrastWithWhite(primaryColor) < MIN_BRAND_CONTRAST && (
+            <p role="alert" className="mt-2 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+              This colour is too light — white button text would be hard
+              to read on it. Please choose a darker colour.
+            </p>
+          )}
         </div>
         <button type="submit" disabled={busy}
           className="w-full rounded-full bg-teal-brand px-6 py-3.5 font-bold text-white hover:bg-teal-dark disabled:opacity-60 sm:w-auto">

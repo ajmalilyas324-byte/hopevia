@@ -17,7 +17,7 @@ interface Reports {
     funded: number; goalTotal: number; raised: number;
     contributions: number; supporters: number;
   }>;
-  byWeek: Array<{ weekStart: string; label: string; amount: number; count: number }>;
+  byWeek: Array<{ weekStart: string; label: string; rangeLabel?: string; amount: number; count: number }>;
   byStatus: Array<{ status: string; count: number }>;
 }
 
@@ -45,7 +45,7 @@ export default function AdminReportsPage() {
       <div className="mx-auto max-w-2xl px-4 py-16 text-center">
         <h1 className="text-3xl font-bold text-heading">Admin reports</h1>
         <p role="alert" className="mt-5 rounded-2xl bg-red-50 px-6 py-8 font-medium text-red-700">{error}</p>
-        <Link href="/my-campaigns" className="mt-5 inline-block font-bold text-teal-dark">
+        <Link href="/my-campaigns" className="mt-5 inline-flex min-h-11 items-center font-bold text-teal-dark">
           ← Back to My campaigns
         </Link>
       </div>
@@ -100,7 +100,7 @@ export default function AdminReportsPage() {
                   style={{ width: `${Math.round((c.raised / maxCat) * 100)}%` }} />
               </div>
               <p className="mt-2 text-sm text-muted">
-                {c.campaigns} campaign{c.campaigns === 1 ? "" : "s"} ({c.live} live,{" "}
+                {`${c.campaigns} campaign${c.campaigns === 1 ? "" : "s"} (${c.live} live, `}
                 {c.funded} funded) · {c.contributions} contributions ·{" "}
                 {supporterLabel(c.supporters)} · goals total {formatUSD(c.goalTotal)}
               </p>
@@ -121,7 +121,7 @@ export default function AdminReportsPage() {
               <div className="flex h-28 w-full items-end rounded-t-lg bg-page">
                 <div className="w-full rounded-t-lg bg-teal-brand"
                   style={{ height: `${Math.max(3, Math.round((w.amount / maxWeek) * 100))}%` }}
-                  title={`${w.label}: ${formatUSD(w.amount)} from ${w.count} contributions`} />
+                  title={`${w.rangeLabel ?? w.label}: ${formatUSD(w.amount)} from ${w.count} contributions`} />
               </div>
               <span className="text-center text-xs text-muted">{w.label}</span>
             </div>
@@ -130,8 +130,8 @@ export default function AdminReportsPage() {
         <ul className="mt-4 space-y-1 text-sm text-muted">
           {data.byWeek.map((w) => (
             <li key={`row-${w.weekStart}`} className="flex flex-wrap justify-between gap-2">
-              <span>Week of {w.label}</span>
-              <span>{formatUSD(w.amount)} · {w.count} contribution{w.count === 1 ? "" : "s"}</span>
+              <span>{w.rangeLabel ?? `Week of ${w.label}`}</span>
+              <span>{`${formatUSD(w.amount)} · ${w.count} contribution${w.count === 1 ? "" : "s"}`}</span>
             </li>
           ))}
         </ul>

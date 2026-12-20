@@ -24,6 +24,9 @@ export interface PaymentProvider {
   createIntent(input: {
     campaignId: string; campaignStatus: CampaignStatus;
     amount: number; supporterName: string; isAnonymous: boolean;
+    // Loop 176: pass through to the real provider's idempotency layer
+    // (e.g. Stripe's Idempotency-Key header) when one is connected.
+    idempotencyKey: string | null;
   }): Promise<ContributionIntent>;
   confirmIntent(intent: ContributionIntent): Promise<ContributionResult>;
   refund(intentId: string): Promise<ContributionResult>;

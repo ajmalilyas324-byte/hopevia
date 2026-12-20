@@ -11,20 +11,54 @@ const TYPE_LABELS: Record<string, string> = {
   campaign_rejected: "✏️ Needs changes",
   campaign_archived: "🗄️ Archived",
   campaign_closed: "🔒 Campaign closed",
+  campaign_update: "📣 Campaign update",
   contribution_received: "💚 New contribution",
   contribution_recorded: "🧾 Your contribution",
+  contribution_refunded: "↩️ Contribution refunded",
+  support_message_hidden: "🧹 Support message removed",
+  campaign_reported: "🚩 Campaign reported",
+  contact_message: "✉️ Contact message",
   goal_reached: "🎉 Goal reached",
+  campaign_edited: "✏️ Campaign edited after launch",
+  account_deactivated: "🔒 Account deactivated",
+  account_reactivated: "✅ Account active again",
+  role_changed: "🛡️ Role changed",
+  creator_verified: "✅ Verified creator",
+  creator_unverified: "✏️ Verified label removed",
 };
 /** Where each notification should take you — never a dead end. */
 function targetFor(n: AppNotification): { href: string; label: string } {
   if (n.type === "campaign_submitted")
     return { href: "/admin", label: "Open admin approvals" };
+  // Loop 162: report + contact notices land in the admin inbox.
+  if (n.type === "campaign_reported")
+    return { href: "/admin/campaign-reports", label: "Open campaign reports" };
+  if (n.type === "contact_message")
+    return { href: "/admin/campaign-reports", label: "Open admin moderation" };
+  if (n.type === "support_message_hidden")
+    return { href: "/my-contributions", label: "Open My Contributions" };
   if (n.type === "contribution_recorded")
     return { href: "/my-contributions", label: "Open My Contributions" };
+  // Loop 163: refund notice goes to the supporter (My Contributions)
+  // and to the creator (dashboard) — never a duplicate for both.
+  if (n.type === "contribution_refunded")
+    return n.isCampaignOwner
+      ? { href: "/dashboard", label: "Open Creator Dashboard" }
+      : { href: "/my-contributions", label: "Open My Contributions" };
   if (n.type === "contribution_received" || n.type === "goal_reached")
     return { href: "/dashboard", label: "Open Creator Dashboard" };
+  // Loop 166: a deactivation notice (read after reactivation)
+  // points at the contact route named in its body.
+  if (n.type === "account_deactivated")
+    return { href: "/contact", label: "Contact Hopevia" };
   if (n.campaignSlug && ["live", "funded", "closed"].includes(n.campaignStatus ?? ""))
     return { href: `/campaigns/${n.campaignSlug}`, label: "View campaign" };
+  // Loop 140: update/archive/close notices reach supporters too.
+  // When the campaign page is no longer public (archived), the
+  // creator goes to My Campaigns, a supporter to My Contributions.
+  if (["campaign_update", "campaign_archived", "campaign_closed"]
+      .includes(n.type) && !n.isCampaignOwner)
+    return { href: "/my-contributions", label: "Open My Contributions" };
   return { href: "/my-campaigns", label: "Open My campaigns" };
 }
 
@@ -109,7 +143,7 @@ export default function NotificationsPage() {
           ([value, label]) => (
             <button key={value} type="button" onClick={() => setFilter(value)}
               aria-pressed={filter === value}
-              className={`rounded-full px-4 py-2 text-sm font-semibold ${filter === value
+              className={`rounded-full px-4 py-3 text-sm font-semibold ${filter === value
                 ? "bg-navy text-white" : "border border-line bg-card text-muted"}`}>
               {label}
             </button>
@@ -132,14 +166,14 @@ export default function NotificationsPage() {
                 {TYPE_LABELS[n.type] ?? "Notification"}
               </p>
               <div className="mt-1 flex items-start justify-between gap-3">
-                <h2 className="font-bold break-words [overflow-wrap:anywhere] text-heading">{n.title}</h2>
+                <h2 dir="auto" className="font-bold break-words [overflow-wrap:anywhere] text-heading">{n.title}</h2>
                 {!n.isRead && (
                   <span className="shrink-0 rounded-full bg-teal-brand px-2.5 py-0.5 text-xs font-bold text-white">
                     New
                   </span>
                 )}
               </div>
-              <p className="mt-1 break-words [overflow-wrap:anywhere] leading-relaxed text-muted">{n.body}</p>
+              <p dir="auto" className="mt-1 break-words [overflow-wrap:anywhere] leading-relaxed text-muted">{n.body}</p>
               <div className="mt-3 flex flex-wrap items-center gap-4 text-sm">
                 <span className="text-muted">
                   {new Date(n.createdAt).toLocaleDateString("en-US",

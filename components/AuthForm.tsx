@@ -2,17 +2,20 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import CharCount from "@/components/CharCount";
 import { api, fetchMe, notifyAuthChanged, type Mode } from "@/lib/client/api";
+import { safeNextPath } from "@/lib/safe-next";
 import type { Profile } from "@/lib/types";
 
 const inputCls =
-  "mt-1.5 w-full rounded-xl border border-line bg-page px-4 py-3 outline-none focus:border-teal-brand";
+  "mt-1.5 w-full rounded-xl border border-line bg-page px-4 py-3 text-base outline-none focus:border-teal-brand";
 
-function AuthFormInner({ kind }: { kind: "login" | "signup" }) {
+function AuthFormInner({ kind, siteName }: { kind: "login" | "signup"; siteName: string }) {
   const router = useRouter();
   const params = useSearchParams();
-  const nextRaw = params.get("next") ?? "";
-  const next = nextRaw.startsWith("/") && !nextRaw.startsWith("//") ? nextRaw : "/my-campaigns";
+  // Loop 131: backslash/tab tricks must not turn next into an
+  // off-site redirect after a real login (see lib/safe-next.ts).
+  const next = safeNextPath(params.get("next"));
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -21,7 +24,16 @@ function AuthFormInner({ kind }: { kind: "login" | "signup" }) {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-  useEffect(() => { fetchMe().then((me) => setMode(me.mode)).catch(() => null); }, []);
+  useEffect(() => {
+    fetchMe().then((me) => {
+      setMode(me.mode);
+      // Loop 127: already signed in — no login/signup form on top of a
+      // logged-in header; go where the user was headed.
+      if (me.profile) router.replace(next);
+    }).catch(() => null);
+    // next is derived from the URL once; router is stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -53,23 +65,31 @@ function AuthFormInner({ kind }: { kind: "login" | "signup" }) {
         {kind === "signup" && (
           <div>
             <label className="block font-bold text-heading" htmlFor="auth-name">Your name</label>
-            <input id="auth-name" className={inputCls} value={name} autoComplete="name"
+            <input id="auth-name" name="name" dir="auto" className={inputCls} value={name} autoComplete="name"
               onChange={(e) => setName(e.target.value)} placeholder="e.g. Alex Morgan" required />
+            <CharCount value={name} max={80} />
           </div>
         )}
         <div>
           <label className="block font-bold text-heading" htmlFor="auth-email">Email</label>
-          <input id="auth-email" className={inputCls} type="email" value={email}
+          <input id="auth-email" name="email" className={inputCls} type="email" value={email}
             autoComplete="email" onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com" required />
         </div>
         <div>
           <label className="block font-bold text-heading" htmlFor="auth-password">Password</label>
-          <input id="auth-password" className={inputCls} type="password" value={password}
+          <input id="auth-password" name="password" className={inputCls} type="password" value={password}
             autoComplete={kind === "signup" ? "new-password" : "current-password"}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="At least 8 characters" required />
+            placeholder={kind === "signup" ? "8–72 characters" : "Your password"} required />
         </div>
+        {kind === "login" && (
+          <p className="text-right text-sm">
+            <Link href="/forgot-password" className="font-bold text-teal-dark">
+              Forgot password?
+            </Link>
+          </p>
+        )}
         {error && (
           <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{error}</p>
         )}
@@ -85,7 +105,7 @@ function AuthFormInner({ kind }: { kind: "login" | "signup" }) {
             <>Already have an account?{" "}
               <Link href={`/login?next=${encodeURIComponent(next)}`} className="font-bold text-teal-dark">Sign in</Link></>
           ) : (
-            <>New to Hopevia?{" "}
+            <>New to {siteName}?{" "}
               <Link href={`/signup?next=${encodeURIComponent(next)}`} className="font-bold text-teal-dark">Create account</Link></>
           )}
         </p>
@@ -109,7 +129,7 @@ function AuthFormInner({ kind }: { kind: "login" | "signup" }) {
       {mode === "unconfigured" && (
         <section className="mt-5 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-900"
           aria-label="Not configured">
-          <h2 className="font-bold">Hopevia is not configured yet</h2>
+          <h2 className="font-bold">{siteName} is not configured yet</h2>
           <p className="mt-1">
             Sign-in is disabled until the Supabase env vars are set, or
             DEMO_MODE=true is set for a deliberate demo deployment. Demo
@@ -121,10 +141,10 @@ function AuthFormInner({ kind }: { kind: "login" | "signup" }) {
   );
 }
 
-export default function AuthForm({ kind }: { kind: "login" | "signup" }) {
+export default function AuthForm({ kind, siteName }: { kind: "login" | "signup"; siteName: string }) {
   return (
     <Suspense fallback={<p className="px-4 py-16 text-center text-muted">Loading…</p>}>
-      <AuthFormInner kind={kind} />
+      <AuthFormInner kind={kind} siteName={siteName} />
     </Suspense>
   );
 }

@@ -1,0 +1,72 @@
+import Link from "next/link";
+import { getBranding } from "@/lib/server/branding";
+
+// Loop 161: the site collects a name + email, so what happens to that
+// data must be written down where anyone can read it (footer link).
+export const metadata = {
+  title: "Privacy",
+  alternates: { canonical: "/privacy" },
+};
+
+export default async function PrivacyPage() {
+  const { siteName } = await getBranding();
+  const h2 = "mt-8 text-xl font-bold text-heading";
+  const p = "mt-3 leading-relaxed text-muted";
+  return (
+    <div className="mx-auto max-w-3xl px-4 py-12">
+      <h1 className="text-3xl font-bold text-heading">Privacy — {siteName}</h1>
+      <p className={p}>
+        {siteName} is a crowdfunding demo built as an internship project.
+        Contributions are simulated: no real money moves and no card or
+        bank details are ever asked for or stored.
+      </p>
+
+      <h2 className={h2}>What we store</h2>
+      <p className={p}>
+        When you create an account we store your display name and email
+        address. Your password is stored only as a secure hash by the
+        authentication service (Supabase Auth) — nobody here can read it.
+        We also store the campaigns you create, the demo contributions you
+        make (amount, optional message, and the name you choose to show),
+        and notifications about your campaigns and contributions.
+      </p>
+
+      <h2 className={h2}>What other people can see</h2>
+      <p className={p}>
+        Your display name and verified-creator label appear on your live
+        campaigns. On a campaign you support, the supporter name and
+        message you typed are public — unless you tick
+        &ldquo;contribute anonymously&rdquo;, in which case your name is
+        hidden. Your email address is never shown publicly; only site
+        admins can see it, to manage accounts.
+      </p>
+
+      <h2 className={h2}>Download your data</h2>
+      <p className={p}>
+        Signed in, open{" "}
+        <Link href="/settings" className="font-bold text-teal-dark">Settings</Link>{" "}
+        and choose &ldquo;Download my data&rdquo; to get a JSON file with
+        your profile, campaigns, contributions and notifications.
+      </p>
+
+      <h2 className={h2}>Delete your account</h2>
+      <p className={p}>
+        In Settings you can delete your account (your password is asked
+        again to confirm). Your name is replaced with &ldquo;Deleted
+        user&rdquo;, your supporter messages are removed, your draft
+        campaigns are deleted and your other campaigns are archived so
+        they leave the public site. Other people&rsquo;s contributions to
+        your campaigns keep their amounts, so campaign totals never change
+        under other supporters — but nothing public keeps your name.
+        A deleted account cannot be restored; you would sign up again as
+        a new account.
+      </p>
+
+      <h2 className={h2}>Cookies</h2>
+      <p className={p}>
+        One cookie keeps you signed in. There are no advertising or
+        tracking cookies.
+      </p>
+    </div>
+  );
+}

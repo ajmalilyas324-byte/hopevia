@@ -42,8 +42,12 @@ Development Internship, Task 01. Final deadline: **20 January 2027**.
   Closed (lazy expiry on read; daily Cron in Week 4; admin can also
   close Live/Funded for policy reasons). Approving locks goal, end
   date and category. Drafts are hard-deleted; any non-draft campaign
-  can be archived by owner or admin, and archived campaigns stop
-  contributions. Every transition writes `campaign_status_history`.
+  can be archived by owner or admin (Loop 174: except a Closed
+  campaign, which the owner cannot archive away — it stays visible
+  as the supporters' record; an admin can still archive it), and
+  archived campaigns stop contributions. Discover/search lists open
+  (Live/Funded) campaigns only, so a closed campaign is reached by
+  its link or from My Contributions. Every transition writes `campaign_status_history`.
   Expiry and admin close notify the owner (`campaign_closed`).
 - **My Campaigns (Week 2):** all statuses with progress, edit, submit /
   resubmit, delete draft, archive, status-history view.
@@ -73,7 +77,8 @@ Development Internship, Task 01. Final deadline: **20 January 2027**.
   and View/post-update + Edit links.
 - **Campaign updates (Week 3):** owner-only post form on the campaign
   page (live/funded/closed), edit/delete own update, validation,
-  server-side 403 for non-owners; updates list public on detail page.
+  server-side 404 for non-owners (no campaign-id existence oracle;
+  admins keep 403); updates list public on detail page.
 - **Discover polish (Week 3):** status filter (All open / Live / Funded),
   sorts newest / ending soon / most funded % / most raised / most
   supporters, clear-all-filters, result range + Previous/Next pagination.
@@ -106,16 +111,170 @@ Development Internship, Task 01. Final deadline: **20 January 2027**.
 - **Settings (Week 4):** display-name change; password change with
   current-password check (Supabase Auth path in real mode, clearly
   labelled demo-store path in demo mode).
+- **Account recovery (Loop 160):** "Forgot password?" on the login page
+  → `/forgot-password` sends a Supabase Auth recovery email (always the
+  same generic answer, so it never reveals whether an account exists;
+  5 emails/hour per email+IP cap) and can resend the signup confirmation
+  email; the emailed link lands on `/reset-password`, which verifies
+  the recovery token server-side, applies the signup password rules,
+  and revokes all sessions. Settings also has email change (current
+  password required; live mode confirms via a link to the new address).
+  Demo mode sends no email and says so on the page. **Owner step:**
+  Supabase dashboard → Authentication → URL Configuration → add
+  `https://<live-url>/reset-password` and `https://<live-url>/login`
+  to Redirect URLs, or recovery/confirmation links fall back to the
+  Site URL instead of landing on those pages.
+- **Data rights (Loop 161):** Settings → "Download my data" (JSON:
+  profile/campaigns/contributions/notifications) and "Delete my
+  account" (password + typed DELETE). Deletion anonymises instead of
+  hard-deleting the profile row: name becomes "Deleted user",
+  supporter labels/messages are scrubbed (amounts stay, so totals
+  never move), drafts are deleted, other campaigns archived,
+  notifications removed, sign-in blocked for good. Admins get the
+  same delete action on Admin → Users. `/privacy` and `/terms` pages
+  explain this in plain language. **Never delete a user in the
+  Supabase Auth dashboard** — the cascade would wipe their campaigns
+  and other people's contributions; use the in-app delete instead
+  (with `SUPABASE_SERVICE_ROLE_KEY` set it also bans the auth user
+  and frees the email). Re-run `supabase/schema.sql` on the live
+  project so the guard/trigger/policy updates apply.
+- **Campaign reports + contact (Loop 162):** signed-in users can
+  "Report this campaign" from the campaign page (reason: fraud /
+  spam / inappropriate / other, optional 500-character detail; one
+  report per user per campaign, never your own, public campaigns
+  only). Admins are notified and work the queue at
+  Admin → Campaign reports (dismiss / resolve / archive the
+  campaign). `/contact` (footer link) explains support and has a
+  message form that works **without signing in** — a deactivated
+  user cannot sign in, so guests give a name + reply email and
+  signed-in senders are identified from their profile; messages land
+  in admin notifications (no support email address is invented).
+  The deactivated-account message now points to `/contact`.
+- **Contribution refunds (Loop 163):** a completed demo contribution
+  can be refunded from My Contributions (confirm step, "Demo refund
+  — no real money moves"), and an admin can refund any completed
+  contribution from Admin → Campaign reports (spam/abuse messages).
+  Only the contribution owner or an admin; only `completed` →
+  `refunded`; a second refund is a clean 409. The refund goes
+  through the payment provider's `refund()` with the stored provider
+  intent id — the same isolated money step a future Stripe provider
+  will use. Totals are derived, so raised/supporters/supporter wall
+  correct themselves; supporter and creator are notified.
+  **Decision:** refunds are allowed even on closed/archived
+  campaigns (a money correction must stay possible), but their
+  status does not change. If a refund drops a **Funded** campaign
+  below its goal before its end date, it returns to **Live** (with a
+  status-history entry) so it can accept contributions again.
+  Re-run `supabase/schema.sql` on the live project for the
+  `campaign_reports` table, refund guard trigger/policies,
+  notification whitelist and contact RPC.
+- **Support-message moderation + owner preview (Loop 191):** a
+  support message on the public Recent-supporters wall can now be
+  removed — by an admin (button on the wall, audit-logged, supporter
+  notified) or by the supporter themselves (wall button, or My
+  Contributions, which also covers anonymous gifts). Only the
+  message goes; amount, supporter count and totals never change.
+  The creator deliberately cannot remove messages on their own
+  campaign (hiding criticism is not moderation) — they can report
+  the campaign / contact the admin instead. A non-public campaign
+  (draft/pending/rejected/archived) still 404s for guests and other
+  users, but its signed-in creator or an admin sees the real page at
+  the same address with a "Preview — only you can see this" banner.
+  **Email privacy (Loop 191 Note, decision):** supporter emails are
+  never shown to creators or the public, and creator emails are not
+  public either — only admins see emails (Admin → Users). Creators
+  thank/reach supporters through campaign updates and in-app
+  notifications, not direct email; that is a deliberate privacy
+  decision, not a missing feature. Re-run `supabase/schema.sql` on
+  the live project for the owner message-remove policy, the audit
+  `hide_message` action and the `support_message_hidden`
+  notification whitelist.
+- **Edited after launch (Loop 164):** title/story/image can still be
+  edited on a live/funded/closed campaign (typo fixes stay possible;
+  goal, end date and category stay locked), but never silently: the
+  detail page shows an "Edited after launch · date" marker
+  (`campaigns.content_edited_at`, stamped by the guard trigger too),
+  and every completed supporter plus every active admin gets a
+  `campaign_edited` notification with the old and new title.
+  **Spam cap (decision):** at most one such notice per recipient per
+  campaign per 24 hours (same rule as campaign updates) — fixing
+  three typos in a row does not flood inboxes, and the marker date
+  still moves on every edit. Draft/rejected edits are pre-launch and
+  set no marker and send no notice. **Owner decision pending:** the
+  campaign is *not* sent back to pending review on a big change;
+  notification + marker are the safeguard until the owner decides
+  whether re-review should be required.
+- **Closed campaign page (Loop 174):** the owner may still post/edit/
+  delete a final update on a closed campaign, but every such change
+  notifies the active admins (`campaign_update`, one per admin per
+  campaign per 24 hours; title/story edits already notify admins via
+  `campaign_edited`, Loop 164). The closed detail page says "Closed"
+  (never days-left) and "No supporters." (never "be the first").
+- **Discover sort order (Loop 175):** "Most funded" sorts on the exact
+  raised/goal ratio, not the rounded display percent, and every sort
+  ends in a fixed tiebreaker (newest, then slug) so tied campaigns
+  keep a stable order across pages in demo and live.
+- **Notification mark-read (Loop 165):** `POST /api/notifications`
+  with an `id` that is present but not a non-empty string (number,
+  null, array, `""`) is a 400 "Invalid notification id." — it can
+  never silently become "mark all read". Mark-all is only the
+  request with no `id` field at all (`{}`).
+- **Admin activity audit (Loop 166):** every successful admin user
+  action (verify / unverify / promote / demote / deactivate /
+  reactivate / delete) and every branding save writes an
+  `admin_audit_log` row — who, what, whom, old → new detail, when —
+  readable by any admin at Admin → Activity (`/admin/activity`,
+  `GET /api/admin/activity`, admin-only 403). Rows cannot be edited
+  or deleted through the API (no update/delete policy; inserts only
+  as yourself). Campaign approve/reject/close/archive already live
+  in each campaign's status history, so they are not duplicated.
+  Deactivating a user now also writes their `account_deactivated`
+  notification row immediately: they cannot sign in to read it yet,
+  but after a later reactivation they can see when it happened
+  instead of only ever seeing "active again".
+  **History privacy (Loop 166 Note, decision):** My Campaigns status
+  history shows who acted as a plain label — "You", "Hopevia team"
+  (individual admins are not named to creators), "A supporter", or
+  "System" — with date and time. The raw `changed_by` user id stays
+  in the database and is never sent in an API response or shown in
+  the UI.
+  Re-run `supabase/schema.sql` on the live project for the
+  `content_edited_at` column, updated guard triggers, the
+  `campaign_edited` / `account_deactivated` notification whitelist
+  and the `admin_audit_log` table — deploy and schema together,
+  because campaign reads now select `content_edited_at`.
+- **Admin decision race + delete policy (Loops 172–173):** admin
+  approve/reject/archive/close writes are conditional on the status
+  read at decision time (Supabase `PATCH ...&status=eq.<expected>`,
+  demo checks the same) — two parallel decisions can no longer both
+  land; the loser gets a 400 "already been decided or changed" and
+  sends no history/notification. Owner submit/archive use the same
+  guard. In `schema.sql` the admin campaign policy is split
+  (update + draft-only delete, no `for all`): an admin token cannot
+  direct-API-delete a live/funded campaign and cascade away its
+  contributions/history; draft-only delete remains for the
+  account-deletion anonymise flow. Delete errors now name the
+  actual status (pending/rejected/live/funded/closed/archived).
+  Re-run `supabase/schema.sql` on the live project for the policy
+  change (the conditional write itself is code-only).
 - **Campaign expiry (Week 4):** lazy expiry on every read (display +
   contribution blocking) plus a daily Vercel Cron job
   (`/api/cron/expire`, `vercel.json`, secured by `CRON_SECRET` — 401
   without it) that persists Live/Funded → Closed with status history.
 - **Loop hardening (19 Dec 2026, second-Muse Loops 01–11):** login
-  throttle (10 failures / 15 min per email+IP → 429, success clears),
+  throttle (10 failures / 15 min per email+IP plus 30 / 15 min per
+  email alone → 429, success clears; write floods capped too —
+  signup 10/hour/IP, campaign submit 5/hour/user, drafts 20/hour,
+  updates 10/hour/campaign, name changes 30/hour),
   weak/common passwords rejected at signup and password change,
   password change signs out other sessions, session cookie `Secure`
   by default in production (`HOPEVIA_COOKIE_SECURE=0` opts out for
-  local http testing, `=1` forces on), JSON APIs require
+  local http testing, `=1` forces on), live sessions renew themselves
+  (Loop 188: the Supabase refresh token is kept in its own httpOnly
+  `hopevia_refresh` cookie and middleware exchanges it before the
+  ~1-hour access token expires, so the 7-day session cookie is not
+  cut short — leave Supabase JWT expiry at its default, do not raise
+  it to 7 days), JSON APIs require
   `Content-Type: application/json`, contributions are whole dollars
   only with a client idempotency key (retry/double-click never
   double-records) and a 30-per-hour per-user limit, contributions
@@ -150,7 +309,7 @@ Development Internship, Task 01. Final deadline: **20 January 2027**.
 ## Setup
 
 ```bash
-npm install
+npm ci   # exact lockfile versions (Node >= 20.9.0, see .nvmrc)
 DEMO_MODE=true npm run dev   # http://localhost:3000 (demo mode, explicit opt-in)
 ```
 
@@ -175,12 +334,20 @@ secrets — never reuse them anywhere):
 
 You can also create a new demo account from the Sign up page.
 
+API note: routes read the session from the `hopevia_session` cookie, or
+from an `Authorization: Bearer <token>` header for API testing. If both
+are sent, the Bearer token wins — a stale/wrong Bearer header therefore
+reads as signed out even with a valid cookie, so API clients should send
+only one of the two.
+
 ### Connect Supabase (real database)
 
 1. Create a free project at [supabase.com](https://supabase.com).
 2. Open **SQL Editor → New query**, paste [`supabase/schema.sql`](supabase/schema.sql),
    and run it. This creates all tables, checks, RLS policies, the signup
-   profile trigger and the seed categories.
+   profile trigger and the seed categories. The file is safe to re-run
+   on an existing project (Loop 198): pasting a newer copy over an older
+   database applies only what is new and never deletes data.
 3. Create the first admin: **Authentication → Users → Add user**, then run
    the `update public.profiles set role = 'admin' …` statement at the end
    of `schema.sql` with your email.
@@ -195,7 +362,10 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-public-key
 5. Restart `npm run dev`. The app now reads real data from Supabase
    (seed sample campaigns using the commented block in `schema.sql`).
 6. For the daily expiry Cron, also set two **server-only** variables
-   (see `.env.example`): `CRON_SECRET` (a long random value you invent;
+   (see `.env.example`): `CRON_SECRET` (a long random value you invent — at least 32
+   characters, no spaces around it; the route trims stray spaces and
+   throttles repeated wrong secrets, but a short secret is still
+   guessable);
    Vercel Cron sends it as a Bearer token) and
    `SUPABASE_SERVICE_ROLE_KEY` (Supabase → Project Settings → API →
    `service_role` key; lets the Cron persist campaign closures and

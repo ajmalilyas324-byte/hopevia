@@ -20,6 +20,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/discover`, changeFrequency: "daily", priority: 0.9 },
     { url: `${base}/how-it-works`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${base}/about`, changeFrequency: "monthly", priority: 0.6 },
+    { url: `${base}/contact`, changeFrequency: "monthly", priority: 0.5 },
+    { url: `${base}/privacy`, changeFrequency: "monthly", priority: 0.4 },
+    { url: `${base}/terms`, changeFrequency: "monthly", priority: 0.4 },
   ];
   try {
     // One lightweight slug/updated_at fetch for every live/funded

@@ -1,5 +1,9 @@
 -- Hopevia database schema (Supabase / PostgreSQL)
--- Run this once in Supabase Dashboard -> SQL Editor -> New query -> Run.
+-- Run in Supabase Dashboard -> SQL Editor -> New query -> Run.
+-- Safe to re-run on an existing project (Loop 198): every table,
+-- index, trigger, function and policy is guarded (if not exists /
+-- drop-if-exists / create-or-replace), so pasting a newer copy of
+-- this file over an older project applies only what is new.
 -- Design: research report Sections 4, 6.1, 8, 10.
 -- Roles: only 'user' and 'admin'. "Creator" = campaign owner, not a role.
 -- Currency: USD only in the demo (currency field kept for future).
@@ -8,9 +12,15 @@
 create extension if not exists pgcrypto;
 
 -- ---------- Tables ----------
+-- WARNING (Loop 161): NEVER delete a user in the Supabase Auth
+-- dashboard. profiles -> campaigns -> contributions all cascade, so
+-- one dashboard delete wipes that creator's campaigns AND other
+-- people's contributions/totals. Account deletion in the app
+-- anonymises the profile instead (name 'Deleted user', drafts
+-- deleted, other campaigns archived, account deactivated/banned).
 create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
-  name text not null default '' check (char_length(name) <= 80),
+  name text not null default '' check (char_length(name) <= 640), -- 80 graphemes (Loop 146)
   role text not null default 'user' check (role in ('user', 'admin')),
   is_verified boolean not null default false,
   verified_at timestamptz,
@@ -29,21 +39,29 @@ create table if not exists public.campaigns (
   slug text not null unique,
   creator_id uuid not null references public.profiles (id) on delete cascade,
   category_id uuid not null references public.categories (id),
-  title text not null check (char_length(title) between 5 and 120),
-  story text not null check (char_length(story) >= 40),
-  image_url text check (image_url is null or image_url ~ '^https?://\S+$'),
+  title text not null check (char_length(title) between 5 and 960), -- 5-120 graphemes
+  story text not null check (char_length(story) between 40 and 80000), -- 40-10000 graphemes
+  image_url text check (image_url is null or image_url ~ '^https://[^/@\s]+(/\S*)?$'),
   goal_amount numeric(12, 2) not null check (goal_amount >= 10),
   currency text not null default 'USD' check (currency = 'USD'),
   -- 'pending' means Pending Review. Drafts are hard-deleted: no 'deleted' status.
   status text not null default 'draft'
     check (status in ('draft','pending','live','funded','closed','rejected','archived')),
   rejection_reason text,
+  -- Client-generated per create attempt; unique per creator so a
+  -- retry/double-submit never duplicates the campaign (Loop 132).
+  idempotency_key text check (idempotency_key is null
+    or char_length(idempotency_key) <= 128),
   end_date timestamptz not null,
   -- NOTE: "end date in the future" is server-side validation at submission
   -- time only, deliberately NOT a permanent check, so closing a campaign
   -- after its end date has passed is never blocked.
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  -- Loop 164: stamped when title/story/image changes AFTER launch
+  -- (live/funded/closed). Draft/rejected edits never set it. Shown
+  -- as "Edited after launch" + date; supporters/admins are notified.
+  content_edited_at timestamptz
 );
 
 create table if not exists public.contributions (
@@ -51,9 +69,9 @@ create table if not exists public.contributions (
   campaign_id uuid not null references public.campaigns (id) on delete cascade,
   user_id uuid not null references public.profiles (id) on delete cascade,
   supporter_name text not null default 'Supporter'
-    check (char_length(supporter_name) <= 80),
+    check (char_length(supporter_name) <= 640), -- 80 graphemes
   amount numeric(12, 2) not null check (amount > 0),
-  message text check (message is null or char_length(message) <= 280),
+  message text check (message is null or char_length(message) <= 2240), -- 280 graphemes
   is_anonymous boolean not null default false,
   status text not null default 'completed'
     check (status in ('completed','failed','refunded')),
@@ -64,16 +82,19 @@ create table if not exists public.contributions (
   -- confirmation, which is exempt from that guard.
   provider_intent_id text,
   -- Client-generated per attempt; unique per user so retries never
-  -- double-record (Loop 03).
-  idempotency_key text,
+  -- double-record (Loop 03). The app binds the key to campaign/amount/
+  -- message and 409s on mismatch (Loop 176); over-long keys are
+  -- rejected, never truncated.
+  idempotency_key text check (idempotency_key is null
+    or char_length(idempotency_key) <= 128),
   created_at timestamptz not null default now()
 );
 
 create table if not exists public.campaign_updates (
   id uuid primary key default gen_random_uuid(),
   campaign_id uuid not null references public.campaigns (id) on delete cascade,
-  title text not null check (char_length(title) between 3 and 120),
-  body text not null check (char_length(body) between 10 and 5000),
+  title text not null check (char_length(title) between 3 and 960), -- 3-120 graphemes
+  body text not null check (char_length(body) between 10 and 40000), -- 10-5000 graphemes
   created_at timestamptz not null default now(),
   updated_at timestamptz -- set when the owner edits an update (Week 3)
 );
@@ -82,25 +103,55 @@ alter table public.campaign_updates add column if not exists updated_at timestam
 -- Week 4 length checks for projects created from an earlier schema:
 do $$ begin
   alter table public.profiles
-    add constraint profiles_name_len check (char_length(name) <= 80);
+    add constraint profiles_name_len check (char_length(name) <= 640);
 exception when duplicate_object then null; end $$;
 do $$ begin
   alter table public.contributions
     add constraint contributions_message_len
-    check (message is null or char_length(message) <= 280);
+    check (message is null or char_length(message) <= 2240);
 exception when duplicate_object then null; end $$;
 
 -- Loop fixes (19 Dec 2026) for projects created from an earlier schema:
 alter table public.contributions add column if not exists provider text not null default 'demo';
 alter table public.contributions add column if not exists idempotency_key text;
+-- Loop 132: campaign-create idempotency for existing projects.
+alter table public.campaigns add column if not exists idempotency_key text;
+-- Loop 164: "edited after launch" marker for existing projects.
+alter table public.campaigns add column if not exists content_edited_at timestamptz;
 do $$ begin
   alter table public.campaigns
-    add constraint campaigns_image_url_http
-    check (image_url is null or image_url ~ '^https?://\S+$');
+    add constraint campaigns_idempotency_key_len
+    check (idempotency_key is null or char_length(idempotency_key) <= 128);
 exception when duplicate_object then null; end $$;
+-- Loop 176: same length cap on contribution keys for existing projects.
+do $$ begin
+  alter table public.contributions
+    add constraint contributions_idempotency_key_len
+    check (idempotency_key is null or char_length(idempotency_key) <= 128);
+exception when duplicate_object then null; end $$;
+-- Loop 117: image URLs are rendered publicly — https only, no
+-- user:pass@ credentials. Clear any older unsafe value, then (re)add
+-- the strict check (replaces the earlier http(s) version).
+update public.campaigns set image_url = null
+  where image_url is not null
+    and image_url !~ '^https://[^/@\s]+(/\S*)?$';
+alter table public.campaigns
+  drop constraint if exists campaigns_image_url_http;
+alter table public.campaigns
+  add constraint campaigns_image_url_http
+  check (image_url is null or image_url ~ '^https://[^/@\s]+(/\S*)?$');
 do $$ begin
   alter table public.campaigns
     add constraint campaigns_goal_min check (goal_amount >= 10);
+exception when duplicate_object then null; end $$;
+-- Loop 121: goals are whole dollars (like contributions), so the
+-- amount shown can never round to a different number. Existing
+-- decimal goals are rounded to the nearest dollar first.
+update public.campaigns set goal_amount = round(goal_amount)
+  where goal_amount <> trunc(goal_amount);
+do $$ begin
+  alter table public.campaigns
+    add constraint campaigns_goal_whole check (goal_amount = trunc(goal_amount));
 exception when duplicate_object then null; end $$;
 
 create table if not exists public.campaign_status_history (
@@ -129,6 +180,14 @@ create table if not exists public.notifications (
 
 create index if not exists campaigns_status_idx on public.campaigns (status);
 create index if not exists campaigns_category_idx on public.campaigns (category_id);
+-- Loop 198: My Campaigns (creator + newest first), expiry cron
+-- (live/funded past end_date), and per-campaign status history.
+create index if not exists campaigns_creator_idx
+  on public.campaigns (creator_id, created_at desc);
+create index if not exists campaigns_status_end_idx
+  on public.campaigns (status, end_date);
+create index if not exists history_campaign_idx
+  on public.campaign_status_history (campaign_id, created_at desc);
 create index if not exists contributions_campaign_idx on public.contributions (campaign_id, status);
 create index if not exists notifications_user_idx on public.notifications (user_id, is_read);
 create index if not exists contributions_user_idx on public.contributions (user_id, created_at desc);
@@ -136,6 +195,13 @@ create index if not exists updates_campaign_idx on public.campaign_updates (camp
 create unique index if not exists contributions_idempotency_idx
   on public.contributions (user_id, idempotency_key)
   where idempotency_key is not null;
+create unique index if not exists campaigns_idempotency_idx
+  on public.campaigns (creator_id, idempotency_key)
+  where idempotency_key is not null;
+-- The key is internal: anon (public read) must never see it. The app
+-- selects explicit campaign columns everywhere (never select=*), and
+-- authenticated filtering by the key stays creator-scoped in the app.
+revoke select (idempotency_key) on public.campaigns from anon;
 -- Loop fixes for existing projects: history/notification length+status checks
 do $$ begin
   alter table public.campaign_status_history
@@ -165,12 +231,170 @@ returns boolean language sql stable security definer set search_path = public as
   );
 $$;
 
+-- Loop 138: reserved display names (mirrors lib/validation.ts).
+create or replace function public.is_reserved_name(n text)
+returns boolean language sql immutable as $$
+  select coalesce(
+    trim(regexp_replace(lower(coalesce(n, '')), '[^a-z0-9]+', ' ', 'g'))
+      in ('anonymous','admin','administrator','moderator','support',
+          'team','staff','official','system','supporter','hopevia',
+          'hopevia member','verified','deleted user')
+    or trim(regexp_replace(lower(coalesce(n, '')), '[^a-z0-9]+', ' ', 'g'))
+      ~ '(^| )anonymous( |$)'
+    or regexp_replace(lower(coalesce(n, '')), '[^a-z0-9]', '', 'g')
+      like '%hopevia%', false);
+$$;
+
+-- Loop 139: invisible / bidi-control characters in user text
+-- (mirrors lib/validation.ts cleanVisibleText/visibleLength).
+-- strip_invisible_text removes the dangerous set (zero-width space,
+-- LRM/RLM, bidi embedding/override/isolate controls, word joiner,
+-- BOM, soft hyphen); ZWNJ/ZWJ are kept (real Urdu/Arabic letters
+-- and emoji joiners). visible_text_len also excludes the joiners,
+-- so a title/name of only invisible characters measures 0.
+create or replace function public.strip_invisible_text(t text)
+returns text language sql immutable as $$
+  -- Loop 192: also strip C0/C1 control characters (ESC, BEL, …; NUL
+  -- cannot be stored in Postgres text at all). chr(9) tab and chr(10)
+  -- newline survive for multi-line story/message/body; single-line
+  -- columns get the extra no-line-break constraints below.
+  select translate(coalesce(t, ''),
+    chr(1) || chr(2) || chr(3) || chr(4) || chr(5) || chr(6) || chr(7)
+    || chr(8) || chr(11) || chr(12) || chr(13) || chr(14) || chr(15)
+    || chr(16) || chr(17) || chr(18) || chr(19) || chr(20) || chr(21)
+    || chr(22) || chr(23) || chr(24) || chr(25) || chr(26) || chr(27)
+    || chr(28) || chr(29) || chr(30) || chr(31) || chr(127)
+    || chr(128) || chr(129) || chr(130) || chr(131) || chr(132)
+    || chr(133) || chr(134) || chr(135) || chr(136) || chr(137)
+    || chr(138) || chr(139) || chr(140) || chr(141) || chr(142)
+    || chr(143) || chr(144) || chr(145) || chr(146) || chr(147)
+    || chr(148) || chr(149) || chr(150) || chr(151) || chr(152)
+    || chr(153) || chr(154) || chr(155) || chr(156) || chr(157)
+    || chr(158) || chr(159)
+    || chr(173) || chr(8203) || chr(8206) || chr(8207)
+    || chr(8234) || chr(8235) || chr(8236) || chr(8237) || chr(8238)
+    || chr(8288) || chr(8289) || chr(8290) || chr(8291) || chr(8292)
+    || chr(8294) || chr(8295) || chr(8296) || chr(8297)
+    || chr(65279), '');
+$$;
+create or replace function public.visible_text_len(t text)
+returns integer language sql immutable as $$
+  select char_length(translate(coalesce(t, ''),
+    chr(173) || chr(8203) || chr(8204) || chr(8205) || chr(8206) || chr(8207)
+    || chr(8234) || chr(8235) || chr(8236) || chr(8237) || chr(8238)
+    || chr(8288) || chr(8289) || chr(8290) || chr(8291) || chr(8292)
+    || chr(8294) || chr(8295) || chr(8296) || chr(8297)
+    || chr(65279), ''));
+$$;
+
+-- Loop 139: clean rows stored before the rule, then enforce it.
+-- NOT VALID: a pre-existing row that is still blank after cleaning
+-- (invisible-only title/story) does not block this script; every
+-- new or updated row is checked, and the app re-validates (and
+-- cleans) on approve/submit, so such a row must be fixed before it
+-- can move. Re-running this block is idempotent.
+update public.campaigns
+   set title = public.strip_invisible_text(title),
+       story = public.strip_invisible_text(story)
+ where title <> public.strip_invisible_text(title)
+    or story <> public.strip_invisible_text(story);
+update public.profiles
+   set name = public.strip_invisible_text(name)
+ where name <> public.strip_invisible_text(name);
+update public.contributions
+   set supporter_name = public.strip_invisible_text(supporter_name),
+       message = case when message is null then null
+                      else public.strip_invisible_text(message) end
+ where supporter_name <> public.strip_invisible_text(supporter_name)
+    or (message is not null
+        and message <> public.strip_invisible_text(message));
+update public.campaign_updates
+   set title = public.strip_invisible_text(title),
+       body = public.strip_invisible_text(body)
+ where title <> public.strip_invisible_text(title)
+    or body <> public.strip_invisible_text(body);
+alter table public.campaigns
+  drop constraint if exists campaigns_title_visible;
+alter table public.campaigns
+  add constraint campaigns_title_visible check (
+    public.visible_text_len(title) >= 5
+    and title = public.strip_invisible_text(title)) not valid;
+alter table public.campaigns
+  drop constraint if exists campaigns_story_visible;
+alter table public.campaigns
+  add constraint campaigns_story_visible check (
+    public.visible_text_len(story) >= 40
+    and story = public.strip_invisible_text(story)) not valid;
+alter table public.profiles
+  drop constraint if exists profiles_name_visible;
+alter table public.profiles
+  add constraint profiles_name_visible check (
+    name = public.strip_invisible_text(name)) not valid;
+alter table public.contributions
+  drop constraint if exists contributions_supporter_name_visible;
+alter table public.contributions
+  add constraint contributions_supporter_name_visible check (
+    public.visible_text_len(supporter_name) >= 1
+    and supporter_name = public.strip_invisible_text(supporter_name)) not valid;
+alter table public.contributions
+  drop constraint if exists contributions_message_visible;
+alter table public.contributions
+  add constraint contributions_message_visible check (
+    message is null
+    or message = public.strip_invisible_text(message)) not valid;
+alter table public.campaign_updates
+  drop constraint if exists updates_title_visible;
+alter table public.campaign_updates
+  add constraint updates_title_visible check (
+    public.visible_text_len(title) >= 3
+    and title = public.strip_invisible_text(title)) not valid;
+alter table public.campaign_updates
+  drop constraint if exists updates_body_visible;
+alter table public.campaign_updates
+  add constraint updates_body_visible check (
+    public.visible_text_len(body) >= 10
+    and body = public.strip_invisible_text(body)) not valid;
+
+-- Loop 192: single-line columns may not contain line breaks or tabs
+-- either (the app collapses them to a space before saving; this stops
+-- a direct-API write from breaking cards/notifications/admin lists).
+alter table public.campaigns
+  drop constraint if exists campaigns_title_single_line;
+alter table public.campaigns
+  add constraint campaigns_title_single_line check (
+    position(chr(10) in title) = 0 and position(chr(9) in title) = 0)
+    not valid;
+alter table public.profiles
+  drop constraint if exists profiles_name_single_line;
+alter table public.profiles
+  add constraint profiles_name_single_line check (
+    position(chr(10) in name) = 0 and position(chr(9) in name) = 0)
+    not valid;
+alter table public.contributions
+  drop constraint if exists contributions_supporter_name_single_line;
+alter table public.contributions
+  add constraint contributions_supporter_name_single_line check (
+    position(chr(10) in supporter_name) = 0
+    and position(chr(9) in supporter_name) = 0) not valid;
+alter table public.campaign_updates
+  drop constraint if exists updates_title_single_line;
+alter table public.campaign_updates
+  add constraint updates_title_single_line check (
+    position(chr(10) in title) = 0 and position(chr(9) in title) = 0)
+    not valid;
+
 -- ---------- Auto-create a profile on signup ----------
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
+  -- Loop 138: a reserved name sent straight to Auth signup is dropped.
+  -- Loop 139: invisible/bidi characters are stripped the same way.
   insert into public.profiles (id, name)
-  values (new.id, left(coalesce(new.raw_user_meta_data ->> 'name', ''), 80))
+  values (new.id, case when public.is_reserved_name(
+      public.strip_invisible_text(
+        coalesce(new.raw_user_meta_data ->> 'name', ''))) then ''
+    else left(public.strip_invisible_text(
+      coalesce(new.raw_user_meta_data ->> 'name', '')), 80) end)
   on conflict (id) do nothing;
   return new;
 end;
@@ -193,30 +417,55 @@ alter table public.notifications enable row level security;
 -- Own update may change only the name: role / is_verified / verified_at /
 -- is_active are locked by the guard_profile_update trigger below, so an
 -- admin can also update their own profile (second-Muse review, 19 Dec 2026).
+drop policy if exists "profiles public read" on public.profiles;
 create policy "profiles public read" on public.profiles for select using (true);
 drop policy if exists "profiles own update" on public.profiles;
 create policy "profiles own update" on public.profiles for update
   using (auth.uid() = id) with check (auth.uid() = id);
+drop policy if exists "profiles admin all" on public.profiles;
 create policy "profiles admin all" on public.profiles for all
   using (public.is_admin()) with check (public.is_admin());
 
 -- Categories: public read, admin writes.
+drop policy if exists "categories public read" on public.categories;
 create policy "categories public read" on public.categories for select using (true);
+drop policy if exists "categories admin write" on public.categories;
 create policy "categories admin write" on public.categories for all
   using (public.is_admin()) with check (public.is_admin());
 
 -- Campaigns: public sees live/funded/closed; owner sees + manages own
--- (incl. drafts); admin full. Archived = hidden from public, no contributions.
+-- (incl. drafts); admin update + draft-only delete (Loop 173).
+-- Archived = hidden from public, no contributions.
+drop policy if exists "campaigns public read" on public.campaigns;
 create policy "campaigns public read" on public.campaigns for select
   using (status in ('live','funded','closed') or creator_id = auth.uid() or public.is_admin());
+drop policy if exists "campaigns owner insert" on public.campaigns;
 create policy "campaigns owner insert" on public.campaigns for insert
   with check (creator_id = auth.uid() and status in ('draft','pending'));
+drop policy if exists "campaigns owner update" on public.campaigns;
 create policy "campaigns owner update" on public.campaigns for update
   using (creator_id = auth.uid()) with check (creator_id = auth.uid());
+drop policy if exists "campaigns owner delete draft" on public.campaigns;
 create policy "campaigns owner delete draft" on public.campaigns for delete
   using (creator_id = auth.uid() and status = 'draft');
-create policy "campaigns admin all" on public.campaigns for all
+-- Loop 173: admin rights are split, NOT "for all". The app never
+-- lets an admin delete a campaign (only the owner deletes their own
+-- draft), so a direct-API DELETE with an admin token must not be
+-- able to wipe a live/funded campaign and cascade away its
+-- contributions, updates and history. Admin delete is draft-only,
+-- which the account-deletion anonymise flow needs (an admin
+-- deleting another account removes that account's drafts with the
+-- admin token). Admin select is already covered by the public-read
+-- policy above (is_admin()), and admin insert is not needed (an
+-- admin creating a campaign is its owner, covered by owner insert).
+-- Drops first so re-running this file replaces the old policy.
+drop policy if exists "campaigns admin all" on public.campaigns;
+drop policy if exists "campaigns admin update" on public.campaigns;
+drop policy if exists "campaigns admin delete draft" on public.campaigns;
+create policy "campaigns admin update" on public.campaigns for update
   using (public.is_admin()) with check (public.is_admin());
+create policy "campaigns admin delete draft" on public.campaigns for delete
+  using (public.is_admin() and status = 'draft');
 -- The contributor whose demo contribution reaches the goal flips Live ->
 -- Funded with their own token (not the owner's). This policy only opens
 -- that one transition; guard_campaign_update below verifies the goal is
@@ -236,6 +485,21 @@ create policy "campaigns funded transition" on public.campaigns for update
 create or replace function public.guard_profile_update()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
+  -- Loop 161: the ONE self change of role/is_active allowed is
+  -- deleting your own account — the exact anonymise transition
+  -- (name 'Deleted user', role user, unverified, inactive). The app
+  -- additionally requires the current password before it sends this.
+  if old.id = auth.uid()
+     and new.name = 'Deleted user' and new.role = 'user'
+     and not new.is_verified and new.verified_at is null
+     and not new.is_active then
+    if old.role = 'admin' and old.is_active
+       and not exists (select 1 from public.profiles
+                       where role = 'admin' and is_active and id <> old.id) then
+      raise exception 'This is the last active admin and cannot be deleted.';
+    end if;
+    return new;
+  end if;
   -- Week 4: nobody (not even an admin) can demote or deactivate
   -- themselves, and the last active admin can never be demoted or
   -- deactivated — the platform must always keep an admin. Direct SQL
@@ -252,6 +516,27 @@ begin
                        where role = 'admin' and is_active and id <> old.id) then
       raise exception 'This is the last active admin and cannot be demoted or deactivated.';
     end if;
+  end if;
+  -- Loop 138: no reserved display name (admins exempt, except Anonymous).
+  if auth.uid() is not null
+     and new.name is distinct from old.name
+     and public.is_reserved_name(new.name)
+     -- Loop 161: an admin deleting an account sets the reserved
+     -- 'Deleted user' label together with deactivation.
+     and not (new.name = 'Deleted user' and not new.is_active)
+     and (not public.is_admin()
+          or trim(regexp_replace(lower(new.name), '[^a-z0-9]+', ' ', 'g'))
+             ~ '(^| )anonymous( |$)') then
+    raise exception 'This name is reserved. Please use your own name.';
+  end if;
+  -- Loop 170: nobody changes their OWN verified label, not even an
+  -- admin — another admin must grant/remove it. (The delete-account
+  -- transition above already returned; direct SQL seed has
+  -- auth.uid() null and stays exempt.)
+  if auth.uid() is not null and old.id = auth.uid()
+     and (new.is_verified is distinct from old.is_verified
+          or new.verified_at is distinct from old.verified_at) then
+    raise exception 'You cannot change your own verified label. Ask another admin to do it.';
   end if;
   if auth.uid() is null or public.is_admin() then
     return new;
@@ -272,12 +557,70 @@ create trigger guard_profile_update
   before update on public.profiles
   for each row execute function public.guard_profile_update();
 
+-- Loop 138: renaming updates past non-anonymous contributions that
+-- used the old profile name; a custom per-contribution name stays.
+create or replace function public.sync_supporter_name()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.name is distinct from old.name then
+    update public.contributions
+       set supporter_name = new.name
+     where user_id = new.id and not is_anonymous
+       and supporter_name = old.name;
+    -- Loop 161: account deletion scrubs EVERY label/message the user
+    -- left (custom per-contribution names too); amounts stay so other
+    -- people's campaign totals never move.
+    if new.name = 'Deleted user' and not new.is_active then
+      update public.contributions
+         set supporter_name = 'Deleted user', message = null
+       where user_id = new.id;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists sync_supporter_name on public.profiles;
+create trigger sync_supporter_name
+  after update of name on public.profiles
+  for each row execute function public.sync_supporter_name();
+
 create or replace function public.guard_campaign_update()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare
   raised numeric;
 begin
   if auth.uid() is null or public.is_admin() then
+    return new;
+  end if;
+
+  -- Loop 163: a refund that drops a Funded campaign below its goal
+  -- before the end date returns it to Live (status only, totals must
+  -- really be below goal). Closed/archived keep their status.
+  if old.status = 'funded' and new.status = 'live' then
+    if new.slug is distinct from old.slug
+       or new.creator_id is distinct from old.creator_id
+       or new.category_id is distinct from old.category_id
+       or new.title is distinct from old.title
+       or new.story is distinct from old.story
+       or new.image_url is distinct from old.image_url
+       or new.goal_amount is distinct from old.goal_amount
+       or new.currency is distinct from old.currency
+       or new.rejection_reason is distinct from old.rejection_reason
+       or new.idempotency_key is distinct from old.idempotency_key
+       or new.end_date is distinct from old.end_date
+       or new.content_edited_at is distinct from old.content_edited_at
+       or new.created_at is distinct from old.created_at then
+      raise exception 'Only the status can change when a campaign returns to live.';
+    end if;
+    if old.end_date <= now() then
+      raise exception 'An ended campaign cannot return to live.';
+    end if;
+    select coalesce(sum(amount), 0) into raised
+      from public.contributions
+      where campaign_id = old.id and status = 'completed';
+    if raised >= old.goal_amount then
+      raise exception 'A funded campaign returns to live only when a refund drops it below its goal.';
+    end if;
     return new;
   end if;
 
@@ -294,6 +637,7 @@ begin
        or new.currency is distinct from old.currency
        or new.rejection_reason is distinct from old.rejection_reason
        or new.end_date is distinct from old.end_date
+       or new.content_edited_at is distinct from old.content_edited_at
        or new.created_at is distinct from old.created_at then
       raise exception 'Only the status can change when a campaign becomes funded.';
     end if;
@@ -312,8 +656,16 @@ begin
   if new.creator_id is distinct from old.creator_id
      or new.slug is distinct from old.slug
      or new.currency is distinct from old.currency
+     or new.idempotency_key is distinct from old.idempotency_key
      or new.created_at is distinct from old.created_at then
     raise exception 'Creator, slug and currency cannot be changed.';
+  end if;
+  -- Loop 164: the "edited after launch" marker is stamped by this
+  -- trigger (live/funded/closed branch below), never set or cleared
+  -- by the owner directly — pre-launch edits leave it untouched.
+  if old.status in ('draft', 'rejected', 'pending')
+     and new.content_edited_at is distinct from old.content_edited_at then
+    raise exception 'The edited-after-launch marker cannot be set before launch.';
   end if;
 
   -- Draft: owner edits freely and may submit for review (drafts are
@@ -350,7 +702,17 @@ begin
 
   -- Live / Funded / Closed: title/story/image edits and archiving only.
   -- Goal, end date and category locked at approval (locked decision).
+  -- Loop 164: a content edit here stamps content_edited_at (the
+  -- public "Edited after launch" marker); the app notifies completed
+  -- supporters + admins. It does NOT go back to pending review —
+  -- re-review on big changes is an owner decision still pending.
   if old.status in ('live', 'funded', 'closed') then
+    -- Loop 174 Note: closed stays visible as the supporters' record;
+    -- the owner cannot archive it away (admins are exempt above and
+    -- can still archive from the admin route).
+    if old.status = 'closed' and new.status <> 'closed' then
+      raise exception 'A closed campaign cannot be archived by its creator.';
+    end if;
     if new.status not in (old.status, 'archived') then
       raise exception 'A % campaign can only be edited or archived by its owner.', old.status;
     end if;
@@ -359,6 +721,13 @@ begin
        or new.category_id is distinct from old.category_id
        or new.rejection_reason is distinct from old.rejection_reason then
       raise exception 'Goal amount, end date and category are locked after admin approval.';
+    end if;
+    if new.title is distinct from old.title
+       or new.story is distinct from old.story
+       or new.image_url is distinct from old.image_url then
+      new.content_edited_at := now();
+    else
+      new.content_edited_at := old.content_edited_at;
     end if;
     return new;
   end if;
@@ -416,6 +785,11 @@ begin
         raise exception 'As the organizer, your contribution to your own campaign cannot be anonymous.';
       end if;
       new.supporter_name := 'Anonymous';
+    elsif public.is_reserved_name(new.supporter_name)
+      and (not public.is_admin()
+           or trim(regexp_replace(lower(new.supporter_name),
+                '[^a-z0-9]+', ' ', 'g')) ~ '(^| )anonymous( |$)') then
+      raise exception 'This name is reserved. Please use your own name.';
     end if;
   end if;
   return new;
@@ -428,7 +802,7 @@ create trigger guard_contribution_insert
 
 -- Campaign direct-insert guard (Loop 07): no preset rejection_reason,
 -- no backdated created_at, pending only with a future end date.
--- (image_url http(s) and goal >= $10 are table checks above.)
+-- (image_url https-only and goal >= $10 are table checks above.)
 create or replace function public.guard_campaign_insert()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
@@ -436,6 +810,7 @@ begin
     new.rejection_reason := null;
     new.created_at := now();
     new.updated_at := now();
+    new.content_edited_at := null; -- Loop 164: never preset the marker
     if new.status = 'pending' and new.end_date <= now() then
       raise exception 'End date must be in the future when you submit for review.';
     end if;
@@ -469,13 +844,19 @@ create or replace view public.public_contributions as
          (contributions.user_id = campaigns.creator_id) as is_organizer
   from public.contributions
   join public.campaigns on campaigns.id = contributions.campaign_id
-  where contributions.status = 'completed';
+  where contributions.status = 'completed'
+    -- Loop 141: archived (and draft/pending/rejected) campaigns'
+    -- supporter names/messages must leave the public surface too,
+    -- not just the campaign page. Creator/admin still read the
+    -- contributions table itself under its RLS policy.
+    and campaigns.status in ('live','funded','closed');
 grant select on public.public_contributions to anon, authenticated;
 -- Live fix 19 Dec 2026: new Supabase projects default views to
 -- security_invoker, which made public totals read $0 (RLS hid the rows).
 -- The view must run as owner so masked public totals/supporters work
 -- while the contributions table itself stays private.
 alter view public.public_contributions set (security_invoker = false);
+drop policy if exists "contributions admin update" on public.contributions;
 create policy "contributions admin update" on public.contributions for update
   using (public.is_admin()) with check (public.is_admin());
 
@@ -490,15 +871,18 @@ create policy "updates public read" on public.campaign_updates for select
                    and (c.status in ('live','funded','closed')
                         or c.creator_id = auth.uid()))
          or public.is_admin());
+drop policy if exists "updates owner insert" on public.campaign_updates;
 create policy "updates owner insert" on public.campaign_updates for insert
   with check (exists (select 1 from public.campaigns c
                       where c.id = campaign_id and c.creator_id = auth.uid()));
 -- Owner deletes own updates; admin may also delete (moderation) but
 -- never edit — editing would put words in the creator's mouth.
+drop policy if exists "updates owner delete" on public.campaign_updates;
 create policy "updates owner delete" on public.campaign_updates for delete
   using (public.is_admin()
          or exists (select 1 from public.campaigns c
                     where c.id = campaign_id and c.creator_id = auth.uid()));
+drop policy if exists "updates owner update" on public.campaign_updates;
 create policy "updates owner update" on public.campaign_updates for update
   using (exists (select 1 from public.campaigns c
                  where c.id = campaign_id and c.creator_id = auth.uid()))
@@ -506,6 +890,7 @@ create policy "updates owner update" on public.campaign_updates for update
                       where c.id = campaign_id and c.creator_id = auth.uid()));
 
 -- History: owner + admin read; writes happen via server/admin actions.
+drop policy if exists "history owner admin read" on public.campaign_status_history;
 create policy "history owner admin read" on public.campaign_status_history for select
   using (public.is_admin() or exists (
     select 1 from public.campaigns c
@@ -542,16 +927,35 @@ create policy "history admin write" on public.campaign_status_history for insert
                              where k.id = contribution_id
                                and k.campaign_id = campaign_id
                                and k.user_id = auth.uid()
-                               and k.status = 'completed'))))
+                               and k.status = 'completed'))
+             -- Loop 163: the supporter whose refund dropped a funded
+             -- campaign below its goal writes the funded -> live row
+             -- (the app flips the campaign first, then history).
+             or (old_status = 'funded' and new_status = 'live'
+                 and exists (select 1 from public.campaigns c
+                             where c.id = campaign_id and c.status = 'live')
+                 and exists (select 1 from public.contributions k
+                             where k.id = contribution_id
+                               and k.campaign_id = campaign_id
+                               and k.user_id = auth.uid()
+                               and k.status = 'refunded'))))
   );
 
 -- Notifications: each user reads/updates only their own.
+drop policy if exists "notifications own read" on public.notifications;
 create policy "notifications own read" on public.notifications for select
   using (user_id = auth.uid());
+drop policy if exists "notifications own update" on public.notifications;
 create policy "notifications own update" on public.notifications for update
   using (user_id = auth.uid()) with check (user_id = auth.uid());
+drop policy if exists "notifications admin insert" on public.notifications;
 create policy "notifications admin insert" on public.notifications for insert
   with check (public.is_admin());
+-- Loop 161: account deletion removes the user's notifications
+-- (own rows for self-delete, any rows for an admin delete).
+drop policy if exists "notifications own/admin delete" on public.notifications;
+create policy "notifications own/admin delete" on public.notifications for delete
+  using (user_id = auth.uid() or public.is_admin());
 
 -- Own update may change ONLY is_read (Loop 05): title/body/type/recipient
 -- are locked by trigger, since RLS cannot compare OLD vs NEW. Admins and
@@ -589,16 +993,46 @@ create trigger guard_notification_update
 -- is whitelisted and the recipient must match the event, so a signed-in
 -- user cannot spam arbitrary notifications to arbitrary people:
 --   campaign_submitted   owner -> an active admin, campaign pending
---   campaign_approved    admin -> creator, campaign live/funded/closed
---   campaign_rejected    admin -> creator, campaign rejected
---   campaign_archived    admin -> creator, campaign archived
---   campaign_closed      admin -> creator, campaign closed (policy close;
---                        expiry close notifies via service-role insert)
+--   campaign_approved    admin -> creator, campaign live/funded/closed;
+--                        Loop 169: a self-approving admin creator ->
+--                        the OTHER active admins instead
+--   campaign_rejected    admin -> creator, campaign rejected;
+--                        Loop 169: self-rejection -> other admins
+--   campaign_update      creator -> a completed supporter (never the
+--                        creator), campaign live/funded/closed; at most
+--                        one per supporter per campaign per 24h (Loop 140);
+--                        Loop 174: on a closed campaign also creator ->
+--                        an active admin (same 24h cap)
+--   campaign_archived    admin -> creator, or admin/creator -> a
+--                        completed supporter, campaign archived;
+--                        Loop 169: creator withdrawing a pending
+--                        campaign -> the active admins
+--   campaign_closed      admin -> creator or a completed supporter,
+--                        campaign closed (policy close; expiry close
+--                        notifies via service-role insert)
 --   contribution_received contributor -> creator (completed contribution)
 --   goal_reached         contributor or creator -> creator, goal met
 --   contribution_recorded supporter -> themselves (completed contribution)
---   account_reactivated / role_changed / creator_verified /
---   creator_unverified   admin -> that user, no campaign attached
+--   campaign_reported    reporter -> an active admin (Loop 162; the
+--                        reporter must have a campaign_reports row)
+--   contribution_refunded supporter/admin -> supporter or creator
+--                        (Loop 163; a refunded contribution must exist)
+--   support_message_hidden admin -> supporter (Loop 191; the
+--                        supporter has a contribution on the campaign
+--                        whose message is now removed)
+--   contact_message      NOT here: guests have no session, so the
+--                        submit_contact_message RPC below writes it
+--   campaign_edited      creator -> a completed supporter or an
+--                        active admin (never the creator), campaign
+--                        live/funded/closed with content_edited_at
+--                        stamped; at most one per recipient per
+--                        campaign per 24h (Loop 164)
+--   account_deactivated / account_reactivated / role_changed /
+--   creator_verified / creator_unverified
+--                        admin -> that user, no campaign attached
+--                        (Loop 166: the deactivation notice is
+--                        written even though the user cannot sign
+--                        in yet — they read it after reactivation)
 create or replace function public.create_notification(
   p_user_id uuid, p_campaign_id uuid, p_type text, p_title text, p_body text
 ) returns void language plpgsql security definer set search_path = public as $$
@@ -618,8 +1052,9 @@ begin
     raise exception 'notification text is too long';
   end if;
 
-  if p_type in ('account_reactivated', 'role_changed',
-                'creator_verified', 'creator_unverified') then
+  if p_type in ('account_deactivated', 'account_reactivated',
+                'role_changed', 'creator_verified',
+                'creator_unverified') then
     allowed := public.is_admin() and p_campaign_id is null;
   elsif p_campaign_id is not null then
     select * into camp from public.campaigns where id = p_campaign_id;
@@ -630,17 +1065,78 @@ begin
           and exists (select 1 from public.profiles
                       where id = p_user_id and role = 'admin' and is_active);
       elsif p_type = 'campaign_approved' then
-        allowed := public.is_admin() and p_user_id = camp.creator_id
-          and camp.status in ('live', 'funded', 'closed');
+        allowed := public.is_admin()
+          and camp.status in ('live', 'funded', 'closed')
+          and (p_user_id = camp.creator_id
+               or (camp.creator_id = auth.uid()
+                   and p_user_id <> auth.uid()
+                   and exists (select 1 from public.profiles
+                               where id = p_user_id and role = 'admin'
+                                 and is_active)));
       elsif p_type = 'campaign_rejected' then
-        allowed := public.is_admin() and p_user_id = camp.creator_id
-          and camp.status = 'rejected';
+        allowed := public.is_admin() and camp.status = 'rejected'
+          and (p_user_id = camp.creator_id
+               or (camp.creator_id = auth.uid()
+                   and p_user_id <> auth.uid()
+                   and exists (select 1 from public.profiles
+                               where id = p_user_id and role = 'admin'
+                                 and is_active)));
+      elsif p_type = 'campaign_update' then
+        -- Loop 140: creator tells a completed supporter about an
+        -- update; the creator never gets the supporter variant.
+        -- Loop 174: on a CLOSED campaign the creator also tells the
+        -- active admins (post/edit/delete of an update on the closed
+        -- page is never silent past the admin who closed it).
+        allowed := camp.creator_id = auth.uid()
+          and camp.status in ('live', 'funded', 'closed')
+          and p_user_id <> camp.creator_id
+          and (exists (select 1 from public.contributions
+                       where campaign_id = camp.id and user_id = p_user_id
+                         and status = 'completed')
+               or (camp.status = 'closed'
+                   and exists (select 1 from public.profiles
+                               where id = p_user_id and role = 'admin'
+                                 and is_active)));
+      elsif p_type = 'campaign_edited' then
+        -- Loop 164: the creator tells completed supporters and
+        -- active admins that title/story/image changed after
+        -- launch. content_edited_at must really be stamped (the
+        -- guard trigger stamps it on the edit itself), and the
+        -- creator never gets their own notice.
+        allowed := camp.creator_id = auth.uid()
+          and camp.status in ('live', 'funded', 'closed')
+          and camp.content_edited_at is not null
+          and p_user_id <> camp.creator_id
+          and (exists (select 1 from public.contributions
+                       where campaign_id = camp.id
+                         and user_id = p_user_id
+                         and status = 'completed')
+               or exists (select 1 from public.profiles
+                          where id = p_user_id and role = 'admin'
+                            and is_active));
       elsif p_type = 'campaign_archived' then
-        allowed := public.is_admin() and p_user_id = camp.creator_id
-          and camp.status = 'archived';
+        allowed := camp.status = 'archived'
+          and ((public.is_admin() and p_user_id = camp.creator_id)
+               -- Loop 169: pending withdraw tells the admins.
+               or (camp.creator_id = auth.uid()
+                   and p_user_id <> auth.uid()
+                   and exists (select 1 from public.profiles
+                               where id = p_user_id and role = 'admin'
+                                 and is_active))
+               or ((public.is_admin() or camp.creator_id = auth.uid())
+                   and p_user_id <> camp.creator_id
+                   and exists (select 1 from public.contributions
+                               where campaign_id = camp.id
+                                 and user_id = p_user_id
+                                 and status = 'completed')));
       elsif p_type = 'campaign_closed' then
-        allowed := public.is_admin() and p_user_id = camp.creator_id
-          and camp.status = 'closed';
+        allowed := public.is_admin() and camp.status = 'closed'
+          and (p_user_id = camp.creator_id
+               or (p_user_id <> camp.creator_id
+                   and exists (select 1 from public.contributions
+                               where campaign_id = camp.id
+                                 and user_id = p_user_id
+                                 and status = 'completed')));
       elsif p_type = 'contribution_received' then
         allowed := p_user_id = camp.creator_id
           and exists (select 1 from public.contributions
@@ -661,12 +1157,54 @@ begin
           and exists (select 1 from public.contributions
                       where campaign_id = camp.id and user_id = auth.uid()
                         and status = 'completed');
+      elsif p_type = 'campaign_reported' then
+        -- Loop 162: the reporter tells an active admin; a real
+        -- campaign_reports row by this reporter must exist.
+        allowed := exists (select 1 from public.profiles
+                           where id = p_user_id and role = 'admin'
+                             and is_active)
+          and exists (select 1 from public.campaign_reports
+                      where campaign_id = camp.id
+                        and reporter_id = auth.uid());
+      elsif p_type = 'contribution_refunded' then
+        -- Loop 163: supporter receipt + creator notice. A refunded
+        -- contribution by the caller (or any, for an admin) must
+        -- exist, and the recipient is its supporter or the creator.
+        allowed := exists (select 1 from public.contributions k
+                           where k.campaign_id = camp.id
+                             and k.status = 'refunded'
+                             and (k.user_id = auth.uid()
+                                  or public.is_admin())
+                             and p_user_id in (k.user_id, camp.creator_id));
+      elsif p_type = 'support_message_hidden' then
+        -- Loop 191: admin tells the supporter their public message
+        -- was removed; a contribution by the recipient on this
+        -- campaign with no message left must exist.
+        allowed := public.is_admin()
+          and exists (select 1 from public.contributions k
+                      where k.campaign_id = camp.id
+                        and k.user_id = p_user_id
+                        and k.message is null);
       end if;
     end if;
   end if;
 
   if not allowed then
     raise exception 'notification not allowed';
+  end if;
+  -- Loop 140 update-spam guard: at most one campaign_update notice
+  -- per supporter per campaign per 24 hours, however many updates
+  -- the creator posts. Loop 164: the same cap for campaign_edited,
+  -- so fixing three typos in a row does not flood inboxes (the
+  -- detail-page marker date still moves on every edit). Returns
+  -- quietly like the dedupe below.
+  if p_type in ('campaign_update', 'campaign_edited')
+     and exists (select 1 from public.notifications
+                 where user_id = p_user_id
+                   and campaign_id = p_campaign_id
+                   and type = p_type
+                   and created_at > now() - interval '24 hours') then
+    return;
   end if;
   -- Repeat-spam guard (second-Muse Q1-Q5 review, 19 Dec 2026): the same
   -- notification to the same person is recorded at most once per
@@ -721,9 +1259,9 @@ grant execute on function public.admin_list_users() to authenticated;
 create table if not exists public.site_settings (
   id integer primary key check (id = 1),
   site_name text not null default 'Hopevia'
-    check (char_length(site_name) between 1 and 40),
+    check (char_length(site_name) between 1 and 320), -- 1-40 graphemes
   tagline text not null default 'Small help. Big change.'
-    check (char_length(tagline) <= 80),
+    check (char_length(tagline) <= 640), -- 80 graphemes
   -- https URL (<=500 chars, checked by the API) or an uploaded logo
   -- stored as a data URL (<=200 KB image, API-checked).
   logo_url text check (logo_url is null or char_length(logo_url) <= 280000),
@@ -740,6 +1278,360 @@ revoke insert, update, delete on public.site_settings from anon, authenticated;
 insert into public.site_settings (id, site_name, tagline, logo_url, primary_color)
 values (1, 'Hopevia', 'Small help. Big change.', null, '#009688')
 on conflict (id) do nothing;
+-- Loop 139: branding text carries no invisible/bidi characters and
+-- the site name is visibly non-empty (helpers defined above).
+update public.site_settings
+   set site_name = case
+         when public.visible_text_len(
+                public.strip_invisible_text(site_name)) >= 1
+         then public.strip_invisible_text(site_name) else 'Hopevia' end,
+       tagline = public.strip_invisible_text(tagline)
+ where site_name <> public.strip_invisible_text(site_name)
+    or tagline <> public.strip_invisible_text(tagline);
+alter table public.site_settings
+  drop constraint if exists site_settings_name_visible;
+alter table public.site_settings
+  add constraint site_settings_name_visible check (
+    public.visible_text_len(site_name) >= 1
+    and site_name = public.strip_invisible_text(site_name)) not valid;
+alter table public.site_settings
+  drop constraint if exists site_settings_tagline_visible;
+alter table public.site_settings
+  add constraint site_settings_tagline_visible check (
+    tagline = public.strip_invisible_text(tagline)) not valid;
+
+-- Loop 146: character limits count grapheme clusters in the app
+-- (a family emoji is 1 character, not 11 UTF-16 units). PostgreSQL
+-- char_length() counts code points, so the database caps below are
+-- storage ceilings — 8 code points per grapheme, mirroring
+-- exceedsCharLimit() in lib/validation.ts — wide enough that a
+-- value the app accepts is never rejected here. Idempotent: drops
+-- the older tighter caps (inline auto-named + named) and re-adds.
+alter table public.profiles drop constraint if exists profiles_name_check;
+alter table public.profiles drop constraint if exists profiles_name_len;
+alter table public.profiles drop constraint if exists profiles_name_len_grapheme;
+alter table public.profiles add constraint profiles_name_len_grapheme
+  check (char_length(name) <= 640);
+alter table public.campaigns drop constraint if exists campaigns_title_check;
+alter table public.campaigns drop constraint if exists campaigns_title_len_grapheme;
+alter table public.campaigns add constraint campaigns_title_len_grapheme
+  check (char_length(title) between 5 and 960);
+alter table public.campaigns drop constraint if exists campaigns_story_check;
+alter table public.campaigns drop constraint if exists campaigns_story_len_grapheme;
+alter table public.campaigns add constraint campaigns_story_len_grapheme
+  check (char_length(story) between 40 and 80000);
+alter table public.contributions drop constraint if exists contributions_supporter_name_check;
+alter table public.contributions drop constraint if exists contributions_supporter_name_len_grapheme;
+alter table public.contributions add constraint contributions_supporter_name_len_grapheme
+  check (char_length(supporter_name) <= 640);
+alter table public.contributions drop constraint if exists contributions_message_check;
+alter table public.contributions drop constraint if exists contributions_message_len;
+alter table public.contributions drop constraint if exists contributions_message_len_grapheme;
+alter table public.contributions add constraint contributions_message_len_grapheme
+  check (message is null or char_length(message) <= 2240);
+alter table public.campaign_updates drop constraint if exists campaign_updates_title_check;
+alter table public.campaign_updates drop constraint if exists campaign_updates_title_len_grapheme;
+alter table public.campaign_updates add constraint campaign_updates_title_len_grapheme
+  check (char_length(title) between 3 and 960);
+alter table public.campaign_updates drop constraint if exists campaign_updates_body_check;
+alter table public.campaign_updates drop constraint if exists campaign_updates_body_len_grapheme;
+alter table public.campaign_updates add constraint campaign_updates_body_len_grapheme
+  check (char_length(body) between 10 and 40000);
+alter table public.site_settings drop constraint if exists site_settings_site_name_check;
+alter table public.site_settings drop constraint if exists site_settings_site_name_len_grapheme;
+alter table public.site_settings add constraint site_settings_site_name_len_grapheme
+  check (char_length(site_name) between 1 and 320);
+alter table public.site_settings drop constraint if exists site_settings_tagline_check;
+alter table public.site_settings drop constraint if exists site_settings_tagline_len_grapheme;
+alter table public.site_settings add constraint site_settings_tagline_len_grapheme
+  check (char_length(tagline) <= 640);
+
+-- ---------- Campaign reports, contact, refunds (Loops 162-163) ----------
+-- Idempotent block: on an existing live database, run this block
+-- (plus the updated guard_campaign_update / history policy /
+-- create_notification above) once. Loop 162: users flag a public
+-- campaign for admin review; the contact form works without an
+-- account so a deactivated user can still reach the admin. Loop 163:
+-- contribution refund (owner or admin, completed -> refunded only).
+create table if not exists public.campaign_reports (
+  id uuid primary key default gen_random_uuid(),
+  campaign_id uuid not null references public.campaigns (id) on delete cascade,
+  reporter_id uuid not null references public.profiles (id) on delete cascade,
+  reason text not null
+    check (reason in ('fraud','spam','inappropriate','other')),
+  detail text check (detail is null or char_length(detail) <= 4000), -- 500 graphemes
+  status text not null default 'open'
+    check (status in ('open','resolved','dismissed')),
+  reviewed_by uuid references public.profiles (id) on delete set null,
+  reviewed_at timestamptz,
+  created_at timestamptz not null default now(),
+  -- One report per user per campaign (spam guard).
+  unique (reporter_id, campaign_id)
+);
+create index if not exists campaign_reports_status_idx
+  on public.campaign_reports (status, created_at desc);
+alter table public.campaign_reports enable row level security;
+-- Insert: own report, active account, public campaign, never your own.
+drop policy if exists "campaign reports own insert" on public.campaign_reports;
+create policy "campaign reports own insert" on public.campaign_reports
+  for insert with check (
+    reporter_id = auth.uid() and status = 'open'
+    and reviewed_by is null and reviewed_at is null
+    and exists (select 1 from public.profiles p
+                where p.id = auth.uid() and p.is_active)
+    and exists (select 1 from public.campaigns c
+                where c.id = campaign_id and c.creator_id <> auth.uid()
+                  and c.status in ('live','funded','closed'))
+  );
+drop policy if exists "campaign reports own/admin read" on public.campaign_reports;
+create policy "campaign reports own/admin read" on public.campaign_reports
+  for select using (reporter_id = auth.uid() or public.is_admin());
+drop policy if exists "campaign reports admin update" on public.campaign_reports;
+create policy "campaign reports admin update" on public.campaign_reports
+  for update using (public.is_admin()) with check (public.is_admin());
+-- No delete policy: reports are dismissed/resolved, never erased.
+
+create or replace function public.guard_campaign_report()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then
+    return new; -- service role / direct SQL
+  end if;
+  if tg_op = 'INSERT' then
+    new.created_at := now();
+    new.status := 'open';
+    new.reviewed_by := null;
+    new.reviewed_at := null;
+    return new;
+  end if;
+  -- Update: admin only, and only the review fields may change.
+  if not public.is_admin() then
+    raise exception 'Only an admin can review campaign reports.';
+  end if;
+  if new.id is distinct from old.id
+     or new.campaign_id is distinct from old.campaign_id
+     or new.reporter_id is distinct from old.reporter_id
+     or new.reason is distinct from old.reason
+     or new.detail is distinct from old.detail
+     or new.created_at is distinct from old.created_at then
+    raise exception 'Only the review status of a report can be changed.';
+  end if;
+  if new.status is distinct from old.status
+     and new.reviewed_by is distinct from auth.uid() then
+    raise exception 'The reviewing admin must be recorded.';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists guard_campaign_report_insert on public.campaign_reports;
+create trigger guard_campaign_report_insert
+  before insert on public.campaign_reports
+  for each row execute function public.guard_campaign_report();
+drop trigger if exists guard_campaign_report_update on public.campaign_reports;
+create trigger guard_campaign_report_update
+  before update on public.campaign_reports
+  for each row execute function public.guard_campaign_report();
+
+-- Loop 163 refund: the owner may flip own completed -> refunded
+-- (admins already have an update policy); the guard trigger below
+-- limits EVERY authenticated update to that one transition, or the
+-- supporter-label sync the rename/delete triggers perform.
+drop policy if exists "contributions owner refund update" on public.contributions;
+create policy "contributions owner refund update" on public.contributions
+  for update
+  using (user_id = auth.uid() and status = 'completed')
+  with check (user_id = auth.uid() and status = 'refunded');
+-- Loop 191: the supporter may also remove ONLY their own public
+-- message (admins use the admin update policy above). The guard
+-- trigger below already limits a same-status update to message ->
+-- null / label sync, so this policy cannot move money or ownership.
+drop policy if exists "contributions owner message update" on public.contributions;
+create policy "contributions owner message update" on public.contributions
+  for update
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid());
+create or replace function public.guard_contribution_update()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then
+    return new; -- service role / direct SQL (future Stripe webhook)
+  end if;
+  if new.status is distinct from old.status then
+    if old.status <> 'completed' or new.status <> 'refunded' then
+      raise exception 'A contribution can only move from completed to refunded.';
+    end if;
+    if old.user_id <> auth.uid() and not public.is_admin() then
+      raise exception 'Only the supporter or an admin can refund this contribution.';
+    end if;
+    if new.id is distinct from old.id
+       or new.campaign_id is distinct from old.campaign_id
+       or new.user_id is distinct from old.user_id
+       or new.supporter_name is distinct from old.supporter_name
+       or new.amount is distinct from old.amount
+       or new.message is distinct from old.message
+       or new.is_anonymous is distinct from old.is_anonymous
+       or new.provider is distinct from old.provider
+       or new.provider_intent_id is distinct from old.provider_intent_id
+       or new.idempotency_key is distinct from old.idempotency_key
+       or new.created_at is distinct from old.created_at then
+      raise exception 'Only the status can change when a contribution is refunded.';
+    end if;
+    return new;
+  end if;
+  -- Same status: only the supporter label/message sync (profile
+  -- rename or account-delete scrub, sync_supporter_name trigger).
+  if old.user_id <> auth.uid() and not public.is_admin() then
+    raise exception 'Only the supporter or an admin can change this contribution.';
+  end if;
+  if new.id is distinct from old.id
+     or new.campaign_id is distinct from old.campaign_id
+     or new.user_id is distinct from old.user_id
+     or new.amount is distinct from old.amount
+     or new.is_anonymous is distinct from old.is_anonymous
+     or new.provider is distinct from old.provider
+     or new.provider_intent_id is distinct from old.provider_intent_id
+     or new.idempotency_key is distinct from old.idempotency_key
+     or new.created_at is distinct from old.created_at then
+    raise exception 'Contribution amount and ownership cannot be changed.';
+  end if;
+  if new.supporter_name is distinct from old.supporter_name
+     and new.supporter_name <> 'Deleted user'
+     and not exists (select 1 from public.profiles p
+                     where p.id = old.user_id and p.name = new.supporter_name) then
+    raise exception 'The supporter label can only follow the profile name.';
+  end if;
+  if new.message is distinct from old.message and new.message is not null then
+    raise exception 'A support message can only be removed, not edited.';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists guard_contribution_update on public.contributions;
+create trigger guard_contribution_update
+  before update on public.contributions
+  for each row execute function public.guard_contribution_update();
+
+-- Loop 163: the supporter/admin whose refund dropped a funded
+-- campaign below its goal flips it back to Live with their own
+-- token; guard_campaign_update verifies the totals and that only
+-- the status changes.
+drop policy if exists "campaigns funded revert transition" on public.campaigns;
+create policy "campaigns funded revert transition" on public.campaigns
+  for update
+  using (status = 'funded' and auth.uid() is not null)
+  with check (status = 'live');
+
+-- Loop 162 contact form: public on purpose (a deactivated user
+-- cannot sign in). This security-definer RPC validates the fields
+-- and writes one notification per active admin; direct notification
+-- inserts stay admin-only. A signed-in active sender is identified
+-- from their profile/auth record — submitted name/email are ignored,
+-- so nobody can impersonate another account. The app additionally
+-- rate-limits per IP; the caps here stop direct-RPC inbox floods.
+create or replace function public.submit_contact_message(
+  p_name text, p_email text, p_message text
+) returns void language plpgsql security definer set search_path = public as $$
+declare
+  v_name text;
+  v_email text;
+  v_message text;
+  v_body text;
+begin
+  v_message := public.strip_invisible_text(coalesce(p_message, ''));
+  if public.visible_text_len(v_message) < 10
+     or char_length(v_message) > 8000 then
+    raise exception 'Please write a short message (10-1000 characters).';
+  end if;
+  if auth.uid() is not null
+     and exists (select 1 from public.profiles
+                 where id = auth.uid() and is_active) then
+    select name into v_name from public.profiles where id = auth.uid();
+    select email::text into v_email from auth.users where id = auth.uid();
+    v_name := coalesce(nullif(trim(v_name), ''), 'Hopevia member');
+  else
+    v_name := public.strip_invisible_text(coalesce(p_name, ''));
+    v_email := lower(trim(coalesce(p_email, '')));
+    if public.visible_text_len(v_name) < 2
+       or char_length(v_name) > 640 then
+      raise exception 'Please enter your name (2-80 characters).';
+    end if;
+    if char_length(v_email) > 254
+       or v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then
+      raise exception 'Please enter a valid email address so the admin can reply.';
+    end if;
+  end if;
+  if (select count(*) from public.notifications
+      where type = 'contact_message'
+        and created_at > now() - interval '1 hour') >= 100 then
+    raise exception 'Too many messages right now. Please try again later.';
+  end if;
+  v_body := left('From ' || v_name || ' (' || v_email || '): ' || v_message, 1900);
+  if exists (select 1 from public.notifications
+             where type = 'contact_message' and body = v_body
+               and created_at > now() - interval '10 minutes') then
+    return; -- identical repeat: recorded once
+  end if;
+  insert into public.notifications (user_id, campaign_id, type, title, body)
+  select id, null, 'contact_message', 'Contact message', v_body
+  from public.profiles
+  where role = 'admin' and is_active;
+end;
+$$;
+revoke all on function public.submit_contact_message(text, text, text) from public;
+grant execute on function public.submit_contact_message(text, text, text)
+  to anon, authenticated;
+
+-- ---------- Admin audit log (Loop 166) ----------
+-- Idempotent block: on an existing live database, run this block
+-- (plus the Loop 164 content_edited_at column / guard triggers /
+-- create_notification above) once. Every successful admin user
+-- action (verify/unverify/promote/demote/deactivate/reactivate/
+-- delete) and every branding save writes one row: who, what, whom,
+-- old -> new detail, when. Campaign approve/reject/close/archive
+-- already live in campaign_status_history. Labels are stored at
+-- write time so the record stays readable after a rename/delete.
+create table if not exists public.admin_audit_log (
+  id uuid primary key default gen_random_uuid(),
+  actor_id uuid references public.profiles (id) on delete set null,
+  actor_label text not null check (char_length(actor_label) <= 640),
+  action text not null check (action in
+    ('verify','unverify','promote','demote','deactivate',
+     'reactivate','delete','branding_update')),
+  target_type text not null check (target_type in ('user','site_settings')),
+  target_id text not null check (char_length(target_id) <= 128),
+  target_label text not null check (char_length(target_label) <= 640),
+  detail text not null default '' check (char_length(detail) <= 4000),
+  created_at timestamptz not null default now()
+);
+create index if not exists admin_audit_log_created_idx
+  on public.admin_audit_log (created_at desc);
+-- Loop 191: admin support-message removal joins the audit trail.
+-- (Constraint names are the Postgres defaults from the create above;
+-- drop-if-exists keeps schema re-runs on the live DB safe.)
+alter table public.admin_audit_log
+  drop constraint if exists admin_audit_log_action_check;
+alter table public.admin_audit_log
+  add constraint admin_audit_log_action_check check (action in
+    ('verify','unverify','promote','demote','deactivate',
+     'reactivate','delete','branding_update','hide_message'));
+alter table public.admin_audit_log
+  drop constraint if exists admin_audit_log_target_type_check;
+alter table public.admin_audit_log
+  add constraint admin_audit_log_target_type_check
+  check (target_type in ('user','site_settings','contribution'));
+alter table public.admin_audit_log enable row level security;
+-- Read: active admins only (any admin can see what another did).
+drop policy if exists "admin audit admin read" on public.admin_audit_log;
+create policy "admin audit admin read" on public.admin_audit_log
+  for select using (public.is_admin());
+-- Insert: an active admin, only as themselves — nobody can forge
+-- another admin's name. Branding saves insert via the service-role
+-- key after the server-side admin check (no user token there).
+drop policy if exists "admin audit admin insert" on public.admin_audit_log;
+create policy "admin audit admin insert" on public.admin_audit_log
+  for insert with check (public.is_admin() and actor_id = auth.uid());
+-- No update/delete policy: audit rows cannot be rewritten or erased
+-- through the API.
 
 -- ---------- Seed categories ----------
 insert into public.categories (name, slug) values

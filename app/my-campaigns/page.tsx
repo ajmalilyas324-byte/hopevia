@@ -4,12 +4,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import StatusBadge from "@/components/StatusBadge";
 import { api, fetchMe, notifyAuthChanged, STATUS_LABELS, type Mode } from "@/lib/client/api";
-import { formatUSD, supporterLabel } from "@/lib/progress";
+import { daysLeftLabel, formatUSD, supporterLabel } from "@/lib/progress";
 import type {
-  CampaignStatusHistory, CampaignWithProgress, Profile,
+  CampaignHistoryEntry, CampaignWithProgress, Profile,
 } from "@/lib/types";
 
-type MyCampaign = CampaignWithProgress & { history: CampaignStatusHistory[] };
+type MyCampaign = CampaignWithProgress & { history: CampaignHistoryEntry[] };
 
 function MyCampaignsInner() {
   const router = useRouter();
@@ -47,16 +47,24 @@ function MyCampaignsInner() {
   async function act(c: MyCampaign, action: "submit" | "archive" | "delete") {
     const confirmText =
       action === "delete" ? `Delete the draft “${c.title}” permanently?`
-      : action === "archive" ? `Archive “${c.title}”? It will stop accepting contributions.`
+      : action === "archive" && c.status === "pending"
+        ? `Withdraw “${c.title}” from review? It will be archived permanently and cannot be brought back — you would need to create a new campaign.`
+      : action === "archive" && c.status === "rejected"
+        ? `Withdraw “${c.title}”? It will be archived permanently and cannot be brought back.`
+      : action === "archive" ? `Archive “${c.title}”? It will stop accepting contributions and cannot be brought back.`
       : null;
     if (confirmText && !window.confirm(confirmText)) return;
     setBusyId(c.id); setError("");
     try {
+      // Loop 129: send the version this list loaded so a stale list
+      // cannot submit/archive/delete a campaign changed elsewhere.
       if (action === "delete")
-        await api(`/api/campaigns/${c.id}`, { method: "DELETE" });
+        await api(`/api/campaigns/${c.id}?expectedUpdatedAt=${
+          encodeURIComponent(c.updatedAt)}`, { method: "DELETE" });
       else
         await api(`/api/campaigns/${c.id}`, {
-          method: "PATCH", body: JSON.stringify({ action }),
+          method: "PATCH",
+          body: JSON.stringify({ action, expectedUpdatedAt: c.updatedAt }),
         });
       await load();
     } catch (e) {
@@ -126,14 +134,14 @@ function MyCampaignsInner() {
             <article key={c.id}
               className="flex flex-col rounded-2xl border border-line bg-card p-5 shadow-sm">
               <div className="flex items-start justify-between gap-3">
-                <h2 className="text-lg font-bold leading-snug text-heading">{c.title}</h2>
+                <h2 dir="auto" className="text-lg font-bold leading-snug text-heading">{c.title}</h2>
                 <StatusBadge status={c.status} />
               </div>
               <p className="mt-1 text-sm text-muted">
                 {c.categoryName} · ends{" "}
                 {new Date(c.endDate).toLocaleDateString("en-US",
-                  { year: "numeric", month: "long", day: "numeric" })}
-                {["live", "funded"].includes(c.status) ? ` · ${c.daysLeft} days left` : ""}
+                  { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" })}
+                {["live", "funded"].includes(c.status) ? ` · ${daysLeftLabel(c.daysLeft)}` : ""}
               </p>
               <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-line">
                 <div className="h-full rounded-full bg-teal-brand"
@@ -146,12 +154,18 @@ function MyCampaignsInner() {
 
               {c.status === "rejected" && c.rejectionReason && (
                 <p className="mt-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">
-                  <strong>Admin feedback:</strong> {c.rejectionReason}
+                  <strong>Admin feedback:</strong> <span dir="auto">{c.rejectionReason}</span>
                 </p>
               )}
               {c.status === "pending" && (
                 <p className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
                   Waiting for admin review. You will get a notification when it is decided.
+                </p>
+              )}
+              {c.status === "closed" && (
+                <p className="mt-3 rounded-xl bg-page px-4 py-3 text-sm text-muted">
+                  Closed — this campaign stays visible as a record for
+                  its supporters and cannot be archived.
                 </p>
               )}
               {c.status === "archived" && (
@@ -163,34 +177,35 @@ function MyCampaignsInner() {
               <div className="mt-4 flex flex-wrap gap-2">
                 {["draft", "rejected", "live", "funded"].includes(c.status) && (
                   <Link href={`/my-campaigns/${c.id}/edit`}
-                    className="rounded-full border-2 border-teal-brand px-4 py-2 text-sm font-bold text-teal-dark">
+                    className="rounded-full border-2 border-teal-brand px-4 py-3 text-sm font-bold text-teal-dark">
                     Edit
                   </Link>
                 )}
                 {["draft", "rejected"].includes(c.status) && (
                   <button type="button" disabled={busyId === c.id}
                     onClick={() => act(c, "submit")}
-                    className="rounded-full bg-teal-brand px-4 py-2 text-sm font-bold text-white disabled:opacity-60">
+                    className="rounded-full bg-teal-brand px-4 py-3 text-sm font-bold text-white disabled:opacity-60">
                     {c.status === "rejected" ? "Resubmit" : "Submit for review"}
                   </button>
                 )}
                 {["live", "funded", "closed"].includes(c.status) && (
                   <Link href={`/campaigns/${c.slug}`}
-                    className="rounded-full border-2 border-line px-4 py-2 text-sm font-bold text-heading">
+                    className="rounded-full border-2 border-line px-4 py-3 text-sm font-bold text-heading">
                     View page
                   </Link>
                 )}
-                {["pending", "rejected", "live", "funded", "closed"].includes(c.status) && (
+                {["pending", "rejected", "live", "funded"].includes(c.status) && (
                   <button type="button" disabled={busyId === c.id}
                     onClick={() => act(c, "archive")}
-                    className="rounded-full border-2 border-line px-4 py-2 text-sm font-bold text-muted disabled:opacity-60">
-                    Archive
+                    className="rounded-full border-2 border-line px-4 py-3 text-sm font-bold text-muted disabled:opacity-60">
+                    {["pending", "rejected"].includes(c.status)
+                      ? "Withdraw" : "Archive"}
                   </button>
                 )}
                 {c.status === "draft" && (
                   <button type="button" disabled={busyId === c.id}
                     onClick={() => act(c, "delete")}
-                    className="rounded-full border-2 border-red-200 px-4 py-2 text-sm font-bold text-red-700 disabled:opacity-60">
+                    className="rounded-full border-2 border-red-200 px-4 py-3 text-sm font-bold text-red-700 disabled:opacity-60">
                     Delete draft
                   </button>
                 )}
@@ -206,9 +221,13 @@ function MyCampaignsInner() {
                       <li key={h.id}>
                         {h.oldStatus ? `${STATUS_LABELS[h.oldStatus] ?? h.oldStatus} → ` : ""}
                         <strong>{STATUS_LABELS[h.newStatus] ?? h.newStatus}</strong>
-                        {" · "}
-                        {new Date(h.createdAt).toLocaleDateString("en-US",
-                          { month: "short", day: "numeric", year: "numeric" })}
+                        {/* Loop 166 Note: who acted, as a plain label
+                            (You / Hopevia team / A supporter / System)
+                            — never a raw user id — plus date and time. */}
+                        {` · by ${h.changedByLabel} · `}
+                        {new Date(h.createdAt).toLocaleString("en-US",
+                          { month: "short", day: "numeric", year: "numeric",
+                            hour: "numeric", minute: "2-digit" })}
                         {h.reason ? ` — ${h.reason}` : ""}
                       </li>
                     ))}

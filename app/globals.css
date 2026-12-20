@@ -42,7 +42,18 @@ html.dark .bg-teal-50 { background-color: #10332f; }
 html.dark .bg-green-50 { background-color: #14301f; }
 html.dark .text-green-800 { color: #a7e8bd; }
 html.dark .bg-slate-100, html.dark .bg-slate-200 { background-color: #22344a; }
-html.dark input::placeholder, html.dark textarea::placeholder { color: #8299ad; }
+/* Placeholder contrast (Loop180): browser default (~50% opacity)
+   measured 3.03:1 in light mode, below WCAG AA 4.5:1. Explicit
+   colours both themes (#5b6b78 = 5.15:1 on page, 5.5:1 on card;
+   dark #8299ad = 5.52:1 on card), opacity 1 so no fading. */
+input::placeholder, textarea::placeholder { color: #5b6b78; opacity: 1; }
+html.dark input::placeholder, html.dark textarea::placeholder { color: #8299ad; opacity: 1; }
+/* iOS auto-zoom guard (Loop181): Safari zooms into any text field
+   under 16px on tap. Fields were 16px only by inheritance; pin the
+   floor in CSS so a future text-sm parent cannot silently break it.
+   Checkbox/radio/file/color/hidden are not text entry, excluded. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]):not([type="hidden"]),
+textarea, select { font-size: max(1rem, 1em); }
 html.dark .text-slate-600, html.dark .text-slate-700 { color: #c3d2e0; }
 
 /* Contrast fixes (WCAG AA): white text on brand teal was 3.67:1,
@@ -56,3 +67,62 @@ html.dark .bg-red-100 { background-color: #3a1d22; }
 html.dark .text-amber-600, html.dark .text-amber-700 { color: #f2c14e; }
 html.dark .border-red-200 { border-color: #6e343c; }
 html.dark .border-amber-200 { border-color: #6e5a2e; }
+
+/* Reduced motion (Loop126): respect the OS/browser setting —
+   no smooth scrolling, transitions/animations effectively off. */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* Print (Loop126): always light on paper (dark theme would waste ink
+   and read badly), and drop screen-only chrome + search forms. */
+@media print {
+  html, html.dark {
+    color-scheme: light;
+    --color-page: #ffffff;
+    --color-card: #ffffff;
+    --color-heading: #0d2a43;
+    --color-ink: #1c2834;
+    --color-muted: #5b6b7a;
+    --color-line: #dbe4ee;
+  }
+  body { background: #ffffff; }
+  /* Undo the dark-mode tint overrides so alerts/badges print light. */
+  html.dark .text-teal-dark { color: var(--color-teal-dark); }
+  html.dark .bg-red-50, html.dark .bg-red-100 { background-color: #fef2f2; }
+  html.dark .text-red-700, html.dark .text-red-800, html.dark .text-red-900 { color: #b91c1c; }
+  html.dark .bg-amber-50, html.dark .bg-amber-100 { background-color: #fffbeb; }
+  html.dark .text-amber-600, html.dark .text-amber-700, html.dark .text-amber-800, html.dark .text-amber-900 { color: #b45309; }
+  html.dark .bg-teal-50, html.dark .bg-teal-100 { background-color: #f0fdfa; }
+  html.dark .text-teal-800 { color: #115e59; }
+  html.dark .bg-green-50 { background-color: #f0fdf4; }
+  html.dark .text-green-800 { color: #166534; }
+  html.dark .bg-slate-100, html.dark .bg-slate-200 { background-color: #f1f5f9; }
+  html.dark .text-slate-600, html.dark .text-slate-700 { color: #475569; }
+  html.dark .border-red-200 { border-color: #fecaca; }
+  html.dark .border-amber-200 { border-color: #fde68a; }
+  header, footer, nav[aria-label="Mobile"], form[role="search"] { display: none !important; }
+  main { padding-bottom: 0 !important; }
+  /* Loop 178: progress bars are background-only, so with the browser's
+     default "background graphics off" they vanished on paper. Force
+     their colours to print and give the track a border as backstop. */
+  [role="progressbar"] {
+    border: 1px solid var(--color-muted);
+    print-color-adjust: exact; -webkit-print-color-adjust: exact;
+  }
+  [role="progressbar"] > * {
+    print-color-adjust: exact; -webkit-print-color-adjust: exact;
+  }
+}
+
+/* Forced colors / Windows High Contrast (Loop126): the progress
+   bar's filled part must stay visible against its track. */
+@media (forced-colors: active) {
+  [role="progressbar"] { border: 1px solid CanvasText; }
+  [role="progressbar"] > * { background: Highlight; forced-color-adjust: none; }
+}

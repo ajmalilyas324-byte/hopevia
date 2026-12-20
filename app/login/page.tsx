@@ -1,2 +1,8 @@
 import AuthForm from "@/components/AuthForm";
-export default function LoginPage() { return <AuthForm kind="login" />; }
+import { getBranding } from "@/lib/server/branding";
+
+// Loop 143: "New to <site>" follows the admin branding name.
+export default async function Page() {
+  const { siteName } = await getBranding();
+  return <AuthForm kind="login" siteName={siteName} />;
+}

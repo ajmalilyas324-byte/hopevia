@@ -119,11 +119,14 @@ r = await admin("/api/admin/users?status=inactive");
 check("users filter status=inactive", r.body.items.length === 1 && !r.body.items[0].isActive);
 r = await admin("/api/admin/users?search=nobody-matches-this");
 check("users search no match -> empty list (empty state data)",
-  r.status === 200 && r.body.items.length === 0 && r.body.total === 4);
+  // Loop 187: total is the FILTERED count now; totalAll keeps the
+  // old unfiltered number.
+  r.status === 200 && r.body.items.length === 0 && r.body.total === 0
+    && r.body.totalAll === 4);
 
 // --- Verify / unverify creator ---
 r = await admin("/api/admin/users/demo-other", { method: "POST",
-  body: JSON.stringify({ action: "verify" }) });
+  body: JSON.stringify({ action: "verify", reason: "Known local creator, identity checked" }) });
 check("admin verifies creator", r.status === 200 && r.body.user.isVerified === true && !!r.body.user.verifiedAt);
 r = await other("/api/auth/login", { method: "POST",
   body: JSON.stringify({ email: "other@hopevia.demo", password: "demo1234" }) });
@@ -190,9 +193,11 @@ check("reactivate already-active -> 400", r.status === 400);
 r = await admin("/api/admin/users/no-such-user", { method: "POST",
   body: JSON.stringify({ action: "verify" }) });
 check("unknown user -> 404", r.status === 404);
+// Loop 161 added a real admin "delete" (anonymise) action, so the
+// unknown-action probe uses a genuinely unknown verb now.
 r = await admin("/api/admin/users/demo-other", { method: "POST",
-  body: JSON.stringify({ action: "delete" }) });
-check("unknown action -> 400 (no hard delete of users)", r.status === 400);
+  body: JSON.stringify({ action: "explode" }) });
+check("unknown action -> 400", r.status === 400);
 
 // --- Settings: name ---
 r = await demo("/api/settings", { method: "PATCH",

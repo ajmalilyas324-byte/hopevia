@@ -6,7 +6,7 @@ import {
 
 type Ctx = { params: Promise<{ id: string; updateId: string }> };
 export async function PATCH(req: Request, { params }: Ctx) {
-  return handle(async () => {
+  return handle(req, async () => {
     const token = readToken(req);
     const actor = await requireActor(token);
     const { id, updateId } = await params;
@@ -16,7 +16,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
   });
 }
 export async function DELETE(req: Request, { params }: Ctx) {
-  return handle(async () => {
+  return handle(req, async () => {
     const token = readToken(req);
     const actor = await requireActor(token);
     const { id, updateId } = await params;

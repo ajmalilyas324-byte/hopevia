@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import LinkedText from "@/components/LinkedText";
 import { api, fetchMe } from "@/lib/client/api";
 import { formatUSD } from "@/lib/progress";
 import type { ContributionWithCampaign } from "@/lib/types";
@@ -32,6 +33,13 @@ export default function MyContributionsPage() {
   const [filter, setFilter] = useState("all");
   const [page, setPage] = useState(1);
   const [error, setError] = useState("");
+  // Loop 163: demo refund with a confirm step, per completed row.
+  const [confirmRefund, setConfirmRefund] = useState("");
+  const [refunding, setRefunding] = useState(false);
+  // Loop 191: remove your own support message (incl. anonymous).
+  const [confirmRemoveMsg, setConfirmRemoveMsg] = useState("");
+  const [removingMsg, setRemovingMsg] = useState(false);
+  const [notice, setNotice] = useState("");
 
   const load = useCallback(async (status: string, p: number) => {
     const me = await fetchMe();
@@ -46,6 +54,40 @@ export default function MyContributionsPage() {
       setError(e instanceof Error ? e.message : "Could not load."));
   }, [load, filter, page]);
 
+  async function refund(id: string) {
+    setRefunding(true); setError(""); setNotice("");
+    try {
+      const result = await api<{ message: string }>(
+        `/api/contributions/${id}/refund`, {
+          method: "POST", body: JSON.stringify({}),
+        });
+      setNotice(`${result.message} Totals below are updated.`);
+      setConfirmRefund("");
+      await load(filter, page);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong. Please try again.");
+    } finally {
+      setRefunding(false);
+    }
+  }
+
+  async function removeMessage(id: string) {
+    setRemovingMsg(true); setError(""); setNotice("");
+    try {
+      const result = await api<{ message: string }>(
+        `/api/contributions/${id}/hide-message`, {
+          method: "POST", body: JSON.stringify({}),
+        });
+      setNotice(result.message);
+      setConfirmRemoveMsg("");
+      await load(filter, page);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong. Please try again.");
+    } finally {
+      setRemovingMsg(false);
+    }
+  }
+
   if (!data && !error)
     return <p className="px-4 py-16 text-center text-muted">Loading your contributions…</p>;
 
@@ -59,6 +101,9 @@ export default function MyContributionsPage() {
       </p>
       {error && (
         <p role="alert" className="mt-5 rounded-xl bg-red-50 px-4 py-3 font-medium text-red-700">{error}</p>
+      )}
+      {notice && (
+        <p role="status" className="mt-5 rounded-xl bg-teal-50 px-4 py-3 font-medium text-teal-dark">{notice}</p>
       )}
 
       {t && (
@@ -82,7 +127,7 @@ export default function MyContributionsPage() {
           <button key={f.value} type="button"
             onClick={() => { setFilter(f.value); setPage(1); }}
             aria-pressed={filter === f.value}
-            className={`rounded-full px-4 py-2 text-sm font-semibold ${filter === f.value
+            className={`rounded-full px-4 py-3 text-sm font-semibold ${filter === f.value
               ? "bg-navy text-white" : "border border-line bg-card text-muted"}`}>
             {f.label}
           </button>
@@ -108,13 +153,24 @@ export default function MyContributionsPage() {
             <li key={c.id} className="rounded-2xl border border-line bg-card p-5 shadow-sm">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  {c.campaignSlug ? (
+                  {/* Loop 140: only public campaigns have a page to
+                      link to — an archived campaign 404s for
+                      supporters, so show plain text + a label. */}
+                  {c.campaignSlug &&
+                   ["live", "funded", "closed"].includes(c.campaignStatus) ? (
                     <Link href={`/campaigns/${c.campaignSlug}`}
-                      className="font-bold text-heading hover:text-teal-dark">
+                      dir="auto" className="font-bold text-heading hover:text-teal-dark">
                       {c.campaignTitle}
                     </Link>
                   ) : (
-                    <span className="font-bold text-heading">{c.campaignTitle}</span>
+                    <span dir="auto" className="font-bold text-heading">
+                      {c.campaignTitle}
+                      {c.campaignStatus === "archived" && (
+                        <span className="ml-2 inline-block rounded-full bg-gray-100 px-2.5 py-0.5 align-middle text-xs font-bold text-muted">
+                          Archived
+                        </span>
+                      )}
+                    </span>
                   )}
                   <p className="mt-1 text-sm text-muted">
                     {new Date(c.createdAt).toLocaleDateString("en-US",
@@ -123,8 +179,32 @@ export default function MyContributionsPage() {
                     {c.isAnonymous ? " · shown as Anonymous" : ` · shown as ${c.supporterName}`}
                   </p>
                   {c.message && (
-                    <p className="mt-2 text-sm italic text-muted">“{c.message}”</p>
+                    <p dir="auto" className="mt-2 break-words [overflow-wrap:anywhere] text-sm italic text-muted">“<LinkedText text={c.message} />”</p>
                   )}
+                  {c.message && (confirmRemoveMsg === c.id ? (
+                    <span className="mt-2 flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-heading">
+                        Remove this message from the public wall? Your
+                        contribution stays.
+                      </span>
+                      <button type="button" disabled={removingMsg}
+                        onClick={() => void removeMessage(c.id)}
+                        className="min-h-11 rounded-full bg-red-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+                        {removingMsg ? "Removing…" : "Confirm remove"}
+                      </button>
+                      <button type="button" disabled={removingMsg}
+                        onClick={() => setConfirmRemoveMsg("")}
+                        className="min-h-11 rounded-full border border-line bg-card px-4 py-2 text-sm font-bold text-heading disabled:opacity-50">
+                        Cancel
+                      </button>
+                    </span>
+                  ) : (
+                    <button type="button" disabled={removingMsg}
+                      onClick={() => setConfirmRemoveMsg(c.id)}
+                      className="mt-2 min-h-11 rounded-full border border-line bg-card px-4 py-2 text-sm font-bold text-heading disabled:opacity-50">
+                      Remove my message
+                    </button>
+                  ))}
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="text-xl font-bold text-teal-dark">{formatUSD(c.amount)}</p>
@@ -133,6 +213,32 @@ export default function MyContributionsPage() {
                   </span>
                 </div>
               </div>
+              {c.status === "completed" && (
+                confirmRefund === c.id ? (
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-semibold text-heading">
+                      Refund {formatUSD(c.amount)}? Demo refund — no real
+                      money moves. The campaign total will drop by this amount.
+                    </span>
+                    <button type="button" disabled={refunding}
+                      onClick={() => void refund(c.id)}
+                      className="rounded-full bg-red-700 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
+                      {refunding ? "Refunding…" : "Confirm refund"}
+                    </button>
+                    <button type="button" disabled={refunding}
+                      onClick={() => setConfirmRefund("")}
+                      className="rounded-full border border-line bg-card px-4 py-3 text-sm font-bold text-heading disabled:opacity-50">
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <button type="button" disabled={refunding}
+                    onClick={() => setConfirmRefund(c.id)}
+                    className="mt-3 rounded-full border border-line bg-card px-4 py-3 text-sm font-bold text-heading disabled:opacity-50">
+                    Refund
+                  </button>
+                )
+              )}
               {c.status === "refunded" && (
                 <p className="mt-2 text-sm text-muted">
                   This contribution was refunded and is not counted in the campaign total.
@@ -152,7 +258,7 @@ export default function MyContributionsPage() {
         <nav className="mt-8 flex items-center justify-center gap-2" aria-label="Pagination">
           <button type="button" disabled={data.page <= 1}
             onClick={() => setPage(data.page - 1)}
-            className="rounded-full border border-line bg-card px-4 py-2 font-semibold text-muted disabled:opacity-40">
+            className="rounded-full border border-line bg-card px-4 py-2.5 font-semibold text-muted disabled:opacity-40">
             Previous
           </button>
           <span className="text-sm font-medium text-muted">
@@ -160,7 +266,7 @@ export default function MyContributionsPage() {
           </span>
           <button type="button" disabled={data.page >= data.totalPages}
             onClick={() => setPage(data.page + 1)}
-            className="rounded-full border border-line bg-card px-4 py-2 font-semibold text-muted disabled:opacity-40">
+            className="rounded-full border border-line bg-card px-4 py-2.5 font-semibold text-muted disabled:opacity-40">
             Next
           </button>
         </nav>
