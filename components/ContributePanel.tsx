@@ -191,13 +191,39 @@ export default function ContributePanel({ campaign }: { campaign: PublicCampaign
                 ? "bg-teal-50 text-teal-dark" : "bg-red-50 text-red-700"}`}>
                 <p>{message}</p>
                 {state === "done" && (
-                  <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-bold">
-                    <Link href="/my-contributions" className="underline">
-                      See it in My Contributions
-                    </Link>
-                    <Link href="/notifications" className="underline">Notifications</Link>
-                    {goalReached && <span>Goal reached 🎉</span>}
-                  </p>
+                  <>
+                    <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-bold">
+                      <Link href="/my-contributions" className="underline">
+                        See it in My Contributions
+                      </Link>
+                      <Link href="/notifications" className="underline">Notifications</Link>
+                      {goalReached && <span>Goal reached 🎉</span>}
+                    </p>
+                    {/* Post-contribution share prompt (UI round 3:
+                        LaunchGood/Kiva pattern — the moment right after
+                        giving is when a supporter is most likely to
+                        share; shared text keeps the demo label). */}
+                    <p className="mt-3 font-semibold">
+                      One share helps this campaign reach more people:
+                    </p>
+                    <span className="mt-2 grid grid-cols-3 gap-2">
+                      {(() => {
+                        const url = typeof window !== "undefined" ? window.location.href : "";
+                        const text = `${campaign.title} — I just supported this campaign. Demo contribution — no real money.`;
+                        return ([
+                          ["WhatsApp", `https://wa.me/?text=${encodeURIComponent(`${text}\n${url}`)}`],
+                          ["X", `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`],
+                          ["Facebook", `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`],
+                        ] as const).map(([label, href]) => (
+                          <a key={label} href={href} target="_blank" rel="noopener noreferrer"
+                            aria-label={`Share on ${label}`}
+                            className="flex min-h-11 items-center justify-center rounded-xl border border-teal-brand bg-card px-2 text-sm font-bold text-teal-dark">
+                            {label}
+                          </a>
+                        ));
+                      })()}
+                    </span>
+                  </>
                 )}
               </div>
             )}

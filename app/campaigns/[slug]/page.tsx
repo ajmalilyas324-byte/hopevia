@@ -166,7 +166,8 @@ export default async function CampaignDetailPage({
           {/* Allowlist only (Loop 137): never hand the whole campaign
               object to a client component / public payload. */}
           <ContributePanel campaign={{
-            slug: campaign.slug, creatorId: campaign.creatorId,
+            slug: campaign.slug, title: campaign.title,
+            creatorId: campaign.creatorId,
             creatorName: campaign.creatorName,
             creatorVerified: campaign.creatorVerified,
             goalAmount: campaign.goalAmount, status: campaign.status,

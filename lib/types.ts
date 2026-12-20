@@ -134,7 +134,7 @@ export interface CampaignWithProgress extends Campaign {
  * browser (Loop 137): an allowlist, so a future private field on
  * Campaign can never leak into the public payload by accident. */
 export type PublicCampaignPanel = Pick<CampaignWithProgress,
-  "slug" | "creatorId" | "creatorName" | "creatorVerified" |
+  "slug" | "title" | "creatorId" | "creatorName" | "creatorVerified" |
   "goalAmount" | "status" | "raised" | "supporters" | "daysLeft">;
 export type CampaignSort = "newest" | "ending-soon" | "most-funded" | "most-raised" | "most-supporters";
 export interface CampaignQuery {

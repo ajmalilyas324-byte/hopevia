@@ -4213,6 +4213,24 @@ check("Loop170 schema self-verify guard present",
   check("Loop207 success clears message and custom amount fields",
     panel207.includes('setSupportMessage("")')
       && panel207.includes('setCustom("")'));
+
+  // --- UI round 3: post-contribution share prompt, launch checklist,
+  // story-length hint (LaunchGood/Kiva/Patreon/Ko-fi patterns) ---
+  check("UI3 success shows share prompt with demo label in shared text",
+    panel207.includes("One share helps this campaign reach more people")
+      && panel207.includes("I just supported this campaign. Demo contribution — no real money.")
+      && panel207.includes("https://wa.me/?text="));
+  const dash3 = readFileSync(
+    new URL("../app/dashboard/page.tsx", import.meta.url), "utf8");
+  check("UI3 dashboard launch checklist derived from real data",
+    dash3.includes("Launch checklist")
+      && dash3.includes("Share it with 5–10 close people first")
+      && dash3.includes("!(t.live + t.funded > 0 && t.contributions > 0)"));
+  const form3 = readFileSync(
+    new URL("../components/CampaignForm.tsx", import.meta.url), "utf8");
+  check("UI3 story-length hint with live word count",
+    form3.includes("Aim for 100+ words: who this is for")
+      && form3.includes("good length. Supporters can picture the need clearly."));
 }
 
 console.log(`\nLoop functional: ${passed} passed, ${failed} failed`);

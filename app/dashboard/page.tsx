@@ -93,6 +93,51 @@ export default function CreatorDashboardPage() {
         </p>
       )}
 
+      {/* Launch checklist (UI round 3: Patreon Launch Checklist +
+          Ko-fi getting-started + LaunchGood pre-launch pattern).
+          Steps are derived from real data, never stored; the card
+          disappears once a live campaign has its first contribution. */}
+      {data && t && !(t.live + t.funded > 0 && t.contributions > 0) && (() => {
+        const firstLive = data.campaigns.find((c) => c.status === "live" || c.status === "funded");
+        const steps = [
+          { label: "Start your first campaign", done: t.campaigns > 0, href: "/create", cta: "Start" },
+          { label: "Submit it for admin review and get it live", done: t.live + t.funded > 0, href: "/my-campaigns", cta: "My campaigns" },
+          { label: "Share it with 5–10 close people first", done: t.contributions > 0, href: firstLive ? `/campaigns/${firstLive.slug}` : "/my-campaigns", cta: "Share" },
+          { label: "Thank supporters and post regular updates", done: false, href: firstLive ? `/campaigns/${firstLive.slug}` : "/my-campaigns", cta: "Open campaign" },
+        ];
+        const doneCount = steps.filter((s) => s.done).length;
+        return (
+          <section className="mt-6 rounded-2xl border border-line bg-card p-5 shadow-sm"
+            aria-label="Launch checklist">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-bold text-heading">Launch checklist</h2>
+              <span className="text-sm font-bold text-teal-dark">{doneCount} of {steps.length} done</span>
+            </div>
+            <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-line" role="progressbar"
+              aria-valuenow={doneCount} aria-valuemin={0} aria-valuemax={steps.length}
+              aria-label="Launch checklist progress">
+              <div className="h-full rounded-full bg-teal-brand"
+                style={{ width: `${(doneCount / steps.length) * 100}%` }} />
+            </div>
+            <ol className="mt-4 space-y-2">
+              {steps.map((s, i) => (
+                <li key={s.label} className="flex flex-wrap items-center justify-between gap-2">
+                  <span className={s.done ? "text-muted line-through" : "font-medium text-ink"}>
+                    <span aria-hidden="true">{s.done ? "✓ " : `${i + 1}. `}</span>{s.label}
+                  </span>
+                  {!s.done && (
+                    <Link href={s.href}
+                      className="inline-flex min-h-11 items-center font-bold text-teal-dark underline">
+                      {s.cta}
+                    </Link>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </section>
+        );
+      })()}
+
       <div className="mt-6 grid min-w-0 gap-6 lg:grid-cols-2">
         <section className="min-w-0 rounded-2xl border border-line bg-card p-5 shadow-sm"
           aria-label="Weekly contributions graph">

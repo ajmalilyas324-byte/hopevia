@@ -285,6 +285,21 @@ export default function CampaignForm({ existing }: { existing?: Campaign }) {
               {...ariaFor("story")}
               onChange={(e) => { setStory(e.target.value); clearField("story"); }}
               placeholder="Write who this is for, why help is needed, and how the money will be used…" />
+            {/* Story-length hint (UI round 3: LaunchGood story prompts —
+                who / why / how the money is used, with a live word
+                count so creators know when the story is long enough). */}
+            {(() => {
+              const words = story.trim() ? story.trim().split(/\s+/).length : 0;
+              return (
+                <p className="mt-1.5 text-xs font-medium text-muted" role="status">
+                  {words === 0
+                    ? "Aim for 100+ words: who this is for, why help is needed, and how the money will be used."
+                    : words < 100
+                      ? `${words} word${words === 1 ? "" : "s"} — a little more helps: who is this for, and how will the money be used?`
+                      : `${words} words — good length. Supporters can picture the need clearly.`}
+                </p>
+              );
+            })()}
             <div className="mt-1 flex flex-wrap justify-between gap-2 text-xs text-muted">
               <p>
                 Plain text — leave a blank line between paragraphs. Links
