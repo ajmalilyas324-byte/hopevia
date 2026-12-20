@@ -4197,6 +4197,22 @@ check("Loop170 schema self-verify guard present",
   check("Loop206 admin Approve asks light confirm with campaign name",
     admin206.includes('action === "approve"')
       && admin206.includes("Approve “${c.title}”? It will go live"));
+
+  // --- Loop 207: contribute success refreshes the supporters wall ---
+  // The wall is server-rendered; without router.refresh() the new
+  // supporter never sees their own name/message until a reload.
+  // Source-assert, following the Loop205/206 UI style.
+  const panel207 = readFileSync(
+    new URL("../components/ContributePanel.tsx", import.meta.url), "utf8");
+  check("Loop207 ContributePanel imports useRouter",
+    panel207.includes('import { useRouter } from "next/navigation"')
+      && panel207.includes("const router = useRouter()"));
+  check("Loop207 success path calls router.refresh() for the wall",
+    panel207.includes("router.refresh()")
+      && panel207.indexOf("router.refresh()") > panel207.indexOf("setState(\"done\")"));
+  check("Loop207 success clears message and custom amount fields",
+    panel207.includes('setSupportMessage("")')
+      && panel207.includes('setCustom("")'));
 }
 
 console.log(`\nLoop functional: ${passed} passed, ${failed} failed`);

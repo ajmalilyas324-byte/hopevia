@@ -234,9 +234,15 @@ export default async function CampaignDetailPage({
               <section aria-label="Recent supporters">
                 <h2 className="text-xl font-bold text-heading">Recent supporters</h2>
                 {recentSupporters.length === 0 ? (
-                  <p className="mt-3 text-muted">{campaign.status === "closed"
-                    ? "No supporters."
-                    : "No supporters yet — be the first to help."}</p>
+                  <div className="mt-3 rounded-2xl border border-dashed border-line bg-card px-5 py-8 text-center">
+                    <p aria-hidden="true" className="text-3xl">🤝</p>
+                    <p className="mt-2 font-semibold text-heading">{campaign.status === "closed"
+                      ? "No supporters."
+                      : "No supporters yet"}</p>
+                    {campaign.status !== "closed" && (
+                      <p className="mt-1 text-sm text-muted">Be the first to help — early supporters inspire others to give.</p>
+                    )}
+                  </div>
                 ) : (
                   <ul className="mt-4 space-y-3">
                     {recentSupporters.map((s) => {

@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import CharCount from "@/components/CharCount";
 import { normalizeAmountDigits, parseWholeDollars } from "@/lib/amount-input";
@@ -9,6 +10,7 @@ import type { Profile, PublicCampaignPanel } from "@/lib/types";
 
 const QUICK = [10, 25, 50, 100];
 export default function ContributePanel({ campaign }: { campaign: PublicCampaignPanel }) {
+  const router = useRouter();
   const [amount, setAmount] = useState<number>(25);
   const [custom, setCustom] = useState("");
   const [name, setName] = useState("");
@@ -83,6 +85,13 @@ export default function ContributePanel({ campaign }: { campaign: PublicCampaign
         ? result.message
         : `Thank you${name && !anonymous ? `, ${name}` : ""}! ${result.message}` +
           (result.goalReached ? " Your contribution reached the goal 🎉" : ""));
+      // Loop 207: the Recent supporters wall below is server-rendered,
+      // so refresh it in place — the supporter sees their own name and
+      // message without reloading. Clear the message/custom fields so
+      // an accidental second click cannot re-post the same message.
+      setSupportMessage("");
+      setCustom("");
+      router.refresh();
     } catch (e) {
       setState("error");
       setMessage(e instanceof Error ? e.message : "Something went wrong. Please try again.");

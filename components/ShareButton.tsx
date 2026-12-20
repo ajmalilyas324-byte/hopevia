@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 /**
  * Share polish (Week 3): native share sheet where available, otherwise
@@ -44,6 +44,18 @@ export default function ShareButton({ title, siteName }: { title: string; siteNa
     }
     setTimeout(() => setState("idle"), 2500);
   }
+  // Direct share links (UI round 2, GoFundMe share-step pattern).
+  // Built after mount so SSR markup stays stable; text keeps demo label.
+  const [links, setLinks] = useState<{ wa: string; x: string; fb: string } | null>(null);
+  useEffect(() => {
+    const url = window.location.href;
+    const text = `${title} — support this campaign on ${siteName}. Demo contribution — no real money.`;
+    setLinks({
+      wa: `https://wa.me/?text=${encodeURIComponent(`${text}\n${url}`)}`,
+      x: `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`,
+      fb: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`,
+    });
+  }, [title, siteName]);
   return (
     <div className="print:hidden">
       <button type="button" onClick={share}
@@ -52,6 +64,17 @@ export default function ShareButton({ title, siteName }: { title: string; siteNa
       </button>
       {state === "copied" && (
         <p role="status" className="sr-only">Link copied</p>
+      )}
+      {links && (
+        <div className="mt-2 grid grid-cols-3 gap-2">
+          {([["WhatsApp", links.wa], ["X", links.x], ["Facebook", links.fb]] as const).map(([label, href]) => (
+            <a key={label} href={href} target="_blank" rel="noopener noreferrer"
+              aria-label={`Share on ${label}`}
+              className="flex min-h-11 items-center justify-center rounded-2xl border border-line bg-card px-2 text-sm font-bold text-heading hover:border-teal-brand">
+              {label}
+            </a>
+          ))}
+        </div>
       )}
       {state === "failed" && (
         <p role="status" className="mt-2 text-center text-sm text-red-700">

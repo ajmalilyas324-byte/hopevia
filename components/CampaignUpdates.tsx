@@ -157,7 +157,11 @@ export default function CampaignUpdates({
       )}
 
       {updates.length === 0 ? (
-        <p className="mt-3 text-muted">No updates yet. The creator will post progress here.</p>
+        <div className="mt-3 rounded-2xl border border-dashed border-line bg-card px-5 py-8 text-center">
+          <p aria-hidden="true" className="text-3xl">📣</p>
+          <p className="mt-2 font-semibold text-heading">No updates yet</p>
+          <p className="mt-1 text-sm text-muted">The creator will post progress here. Supporters get notified about new updates.</p>
+        </div>
       ) : (
         <div className="mt-4 space-y-4">
           {updates.map((u) => (
