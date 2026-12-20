@@ -14,6 +14,10 @@ export type SavedCampaign = {
   title: string;
   categoryName: string;
   savedAt: string;
+  // UI round 9: end date captured at save time (it is locked once a
+  // campaign is live), so /saved can warn "ending soon" with no
+  // server fetch. Older saved entries have "" and show no badge.
+  endDate: string;
 };
 
 export const SAVED_KEY = "hopevia-saved-campaigns";
@@ -34,6 +38,7 @@ export function readSavedCampaigns(): SavedCampaign[] {
       title: item.title,
       categoryName: typeof item.categoryName === "string" ? item.categoryName : "",
       savedAt: typeof item.savedAt === "string" ? item.savedAt : "",
+      endDate: typeof item.endDate === "string" ? item.endDate : "",
     }));
   } catch {
     return [];

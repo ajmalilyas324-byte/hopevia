@@ -1,9 +1,20 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { daysLeftLabel } from "@/lib/progress";
 import {
   readSavedCampaigns, writeSavedCampaigns, type SavedCampaign,
 } from "@/lib/saved-campaigns";
+
+// UI round 9: days left from the end date captured at save time,
+// same ceil arithmetic as lib/progress withProgress so the number
+// matches the campaign card. NaN when the date is missing/invalid
+// (older saved entries) — those simply show no badge.
+function savedDaysLeft(item: SavedCampaign): number {
+  const end = new Date(item.endDate).getTime();
+  if (!item.endDate || Number.isNaN(end)) return Number.NaN;
+  return Math.ceil((end - Date.now()) / 86_400_000);
+}
 
 /**
  * UI round 6: Saved campaigns — the return-visit shelf for the
@@ -64,7 +75,18 @@ export default function SavedPage() {
         </div>
       ) : (
         <ul className="mt-6 space-y-3">
-          {items.map((item) => (
+          {/* UI round 9: soonest-ending first (unknown end dates
+              last), so the shelf answers "what needs me first?"
+              instead of only "what did I save last?". */}
+          {[...items]
+            .sort((a, b) => {
+              const da = savedDaysLeft(a), db = savedDaysLeft(b);
+              if (Number.isNaN(da)) return Number.isNaN(db) ? 0 : 1;
+              return Number.isNaN(db) ? -1 : da - db;
+            })
+            .map((item) => {
+              const daysLeft = savedDaysLeft(item);
+              return (
             <li key={item.slug}
               className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-card p-5 shadow-sm">
               <div className="min-w-0">
@@ -85,6 +107,19 @@ export default function SavedPage() {
                     })}
                   </p>
                 )}
+                {!Number.isNaN(daysLeft) && daysLeft < 0 ? (
+                  <p className="mt-2 inline-block rounded-full bg-line px-3 py-1 text-xs font-bold text-muted">
+                    End date has passed — open it to see the result
+                  </p>
+                ) : !Number.isNaN(daysLeft) && daysLeft <= 7 ? (
+                  <p className="mt-2 inline-block rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">
+                    ⏳ Ending soon — {daysLeftLabel(daysLeft)}
+                  </p>
+                ) : !Number.isNaN(daysLeft) ? (
+                  <p className="mt-1 text-sm font-semibold text-muted">
+                    {daysLeftLabel(daysLeft)}
+                  </p>
+                ) : null}
               </div>
               <div className="flex shrink-0 flex-wrap gap-2">
                 <Link href={`/campaigns/${item.slug}`}
@@ -98,7 +133,8 @@ export default function SavedPage() {
                 </button>
               </div>
             </li>
-          ))}
+              );
+            })}
         </ul>
       )}
     </div>

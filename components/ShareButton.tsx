@@ -76,6 +76,13 @@ export default function ShareButton({ title, siteName }: { title: string; siteNa
           ))}
         </div>
       )}
+      {/* UI round 10: offline sharing (JustGiving QR/poster pattern,
+          print version) — print styles already produce a clean
+          summary with the full URL; make it discoverable. */}
+      <button type="button" onClick={() => window.print()}
+        className="mt-2 flex min-h-11 w-full items-center justify-center rounded-2xl border border-line bg-card px-2 text-sm font-bold text-heading hover:border-teal-brand">
+        Print poster (offline sharing)
+      </button>
       {state === "failed" && (
         <p role="status" className="mt-2 text-center text-sm text-red-700">
           Copy failed — please copy the address from your browser bar.

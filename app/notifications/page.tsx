@@ -25,6 +25,8 @@ const TYPE_LABELS: Record<string, string> = {
   role_changed: "🛡️ Role changed",
   creator_verified: "✅ Verified creator",
   creator_unverified: "✏️ Verified label removed",
+  account_email_changed: "📧 Sign-in email changed",
+  account_password_changed: "🔑 Password changed",
 };
 /** Where each notification should take you — never a dead end. */
 function targetFor(n: AppNotification): { href: string; label: string } {
@@ -51,6 +53,10 @@ function targetFor(n: AppNotification): { href: string; label: string } {
   // points at the contact route named in its body.
   if (n.type === "account_deactivated")
     return { href: "/contact", label: "Contact Hopevia" };
+  // Loop 214: credential-change notices point at Settings.
+  if (n.type === "account_email_changed" ||
+      n.type === "account_password_changed")
+    return { href: "/settings", label: "Open Settings" };
   if (n.campaignSlug && ["live", "funded", "closed"].includes(n.campaignStatus ?? ""))
     return { href: `/campaigns/${n.campaignSlug}`, label: "View campaign" };
   // Loop 140: update/archive/close notices reach supporters too.

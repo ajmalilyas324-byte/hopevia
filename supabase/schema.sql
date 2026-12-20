@@ -1067,6 +1067,12 @@ create trigger guard_notification_update
 --                        (Loop 166: the deactivation notice is
 --                        written even though the user cannot sign
 --                        in yet — they read it after reactivation)
+--   account_email_changed / account_password_changed
+--                        the user -> themselves, no campaign
+--                        attached (Loop 214: an email/password
+--                        change must leave an in-app record the
+--                        owner can see; self-only, so nobody can
+--                        plant one in another inbox)
 create or replace function public.create_notification(
   p_user_id uuid, p_campaign_id uuid, p_type text, p_title text, p_body text
 ) returns void language plpgsql security definer set search_path = public as $$
@@ -1090,6 +1096,10 @@ begin
                 'role_changed', 'creator_verified',
                 'creator_unverified') then
     allowed := public.is_admin() and p_campaign_id is null;
+  elsif p_type in ('account_email_changed',
+                   'account_password_changed') then
+    -- Loop 214: self-notice only.
+    allowed := p_user_id = auth.uid() and p_campaign_id is null;
   elsif p_campaign_id is not null then
     select * into camp from public.campaigns where id = p_campaign_id;
     if found then

@@ -130,6 +130,18 @@ Development Internship, Task 01. Final deadline: **20 January 2027**.
   stamping `amr` on recovery sessions, resets fail closed with the
   generic message rather than opening up. Settings also has email change (current
   password required; live mode confirms via a link to the new address).
+  Since Loop 214, wrong current-password guesses on the email and
+  password change forms are throttled like login (10 failures in
+  15 minutes locks both forms with 429, success clears the counter),
+  and a successful email or password change leaves an in-app
+  notification (`account_email_changed` / `account_password_changed`,
+  self-only in the schema RPC) so the owner can see it happened —
+  live mode's confirmation email goes only to the new address.
+  Known by-design (Loop 214 Note): after an email change the old
+  address is free again and could be registered by someone else,
+  as on most apps; a 30-day reservation was weighed and not built
+  (it needs its own table/RPC and deploy ordering for a low
+  confusion risk) — revisit if real users arrive.
   Demo mode sends no email and says so on the page. **Owner step:**
   Supabase dashboard → Authentication → URL Configuration → add
   `https://<live-url>/reset-password` and `https://<live-url>/login`

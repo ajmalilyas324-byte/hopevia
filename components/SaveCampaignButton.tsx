@@ -11,8 +11,8 @@ import {
  * saved on this device only, no account, no email reminder claim.
  */
 export default function SaveCampaignButton({
-  slug, title, categoryName,
-}: { slug: string; title: string; categoryName: string }) {
+  slug, title, categoryName, endDate,
+}: { slug: string; title: string; categoryName: string; endDate: string }) {
   const [saved, setSaved] = useState<boolean | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -34,7 +34,7 @@ export default function SaveCampaignButton({
     const items = readSavedCampaigns();
     const next = items.some((item) => item.slug === slug)
       ? items.filter((item) => item.slug !== slug)
-      : [{ slug, title, categoryName, savedAt: new Date().toISOString() }, ...items];
+      : [{ slug, title, categoryName, endDate, savedAt: new Date().toISOString() }, ...items];
     if (!writeSavedCampaigns(next)) {
       setFailed(true);
       return;

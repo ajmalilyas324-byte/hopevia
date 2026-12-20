@@ -2,6 +2,7 @@ import Link from "next/link";
 import CampaignCard from "@/components/CampaignCard";
 import CampaignImage from "@/components/CampaignImage";
 import ConfigNotice from "@/components/ConfigNotice";
+import SearchSuggestions from "@/components/SearchSuggestions";
 import { CATEGORIES } from "@/lib/categories";
 import { getMode } from "@/lib/config";
 import { getRepository } from "@/lib/data/repository";
@@ -91,8 +92,14 @@ export default async function HomePage({
             <form action="/discover" method="get" role="search"
               className="mt-7 flex max-w-xl items-center gap-2 rounded-full border border-line bg-card p-1.5 shadow-sm focus-within:border-teal-brand focus-within:ring-2 focus-within:ring-teal-brand/30">
               <input name="q" type="search" placeholder="Search campaigns…"
-                aria-label="Search campaigns"
+                aria-label="Search campaigns" list="home-search-suggestions"
+                autoComplete="off"
                 className="min-w-0 flex-1 bg-transparent px-4 py-2.5 text-ink outline-none" />
+              <SearchSuggestions id="home-search-suggestions" values={[
+                ...page.items.map((c) => c.title),
+                ...page.items.map((c) => c.creatorName),
+                ...categories.map((c) => c.name),
+              ]} />
               <button type="submit"
                 className="shrink-0 rounded-full bg-teal-brand px-6 py-2.5 font-semibold text-white hover:bg-teal-dark">
                 Search

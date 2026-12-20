@@ -209,8 +209,13 @@ export default async function CampaignDetailPage({
                   no account) next to share — Kickstarter Remind-me /
                   Indiegogo Follow pattern, without a reminder claim. */}
               <SaveCampaignButton slug={campaign.slug} title={campaign.title}
-                categoryName={campaign.categoryName} />
+                categoryName={campaign.categoryName} endDate={campaign.endDate} />
               <ShareButton title={campaign.title} siteName={branding.siteName} />
+              {/* UI round 10: offline share — printable poster. */}
+              <Link href={`/campaigns/${campaign.slug}/poster`}
+                className="flex min-h-11 items-center justify-center rounded-full border border-line bg-card px-4 text-sm font-bold text-heading hover:border-teal-brand print:hidden">
+                🖨 Print a poster for this campaign
+              </Link>
               {/* Loop 162: flag a wrong campaign for admin review. */}
               <ReportCampaign slug={campaign.slug} creatorId={campaign.creatorId} />
             </>

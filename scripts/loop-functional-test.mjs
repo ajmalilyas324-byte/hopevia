@@ -4426,5 +4426,191 @@ check("Loop170 schema self-verify guard present",
     `slug=${slugR8}`);
 }
 
+// UI Round 9: native search suggestions + saved ending-soon badge.
+{
+  r = await modOther("/");
+  check("UIR9 home search offers real suggestions",
+    r.status === 200 && r.text.includes('list="home-search-suggestions"')
+      && r.text.includes('<datalist id="home-search-suggestions">')
+      && r.text.includes("<option"),
+    `status=${r.status}`);
+  r = await modOther("/discover");
+  check("UIR9 discover search offers real suggestions",
+    r.status === 200 && r.text.includes('list="discover-search-suggestions"')
+      && r.text.includes('<datalist id="discover-search-suggestions">'),
+    `status=${r.status}`);
+  const { readFileSync } = await import("node:fs");
+  const savedSrc = readFileSync(
+    new URL("../app/saved/page.tsx", import.meta.url), "utf8");
+  const savedLib = readFileSync(
+    new URL("../lib/saved-campaigns.ts", import.meta.url), "utf8");
+  check("UIR9 saved shelf warns ending soon, soonest first",
+    savedSrc.includes("Ending soon") && savedSrc.includes("savedDaysLeft")
+      && savedLib.includes("endDate"));
+}
+
+// UI Round 10: update-composer starters/cadence + print poster.
+{
+  const { readFileSync } = await import("node:fs");
+  const upd = readFileSync(
+    new URL("../components/CampaignUpdates.tsx", import.meta.url), "utf8");
+  check("UIR10 update composer has starters + cadence tip",
+    upd.includes("Update starters") && upd.includes("Milestone reached")
+      && upd.includes("since your last update")
+      && upd.includes("Starter not applied"));
+  const share = readFileSync(
+    new URL("../components/ShareButton.tsx", import.meta.url), "utf8");
+  check("UIR10 share offers print poster for offline sharing",
+    share.includes("Print poster (offline sharing)")
+      && share.includes("window.print()"));
+}
+
+// UI Round 11: printable poster page (offline sharing).
+{
+  r = await modOther("/discover");
+  const slugR11 = r.text.match(/\/campaigns\/([a-z0-9-]+)/)?.[1];
+  r = await modOther(`/campaigns/${slugR11}/poster`);
+  check("UIR11 poster page shows title, progress, address, demo label",
+    r.status === 200 && r.text.includes("Support this campaign at")
+      && r.text.includes(`/campaigns/${slugR11}`)
+      && r.text.includes("Demo contribution — no real money")
+      && r.text.includes("Print this poster"),
+    `status=${r.status} slug=${slugR11}`);
+  r = await modOther("/campaigns/no-such-campaign-uir11/poster");
+  check("UIR11 poster for missing campaign is 404",
+    r.status === 404, `status=${r.status}`);
+  r = await modOther(`/campaigns/${slugR11}`);
+  check("UIR11 detail links to poster",
+    r.status === 200
+      && r.text.includes(`href="/campaigns/${slugR11}/poster"`),
+    `status=${r.status}`);
+}
+
+// --- Loop 212-213: link edges + password fields ---
+{
+  const { readFileSync } = await import("node:fs");
+  const linked = readFileSync(
+    new URL("../components/LinkedText.tsx", import.meta.url), "utf8");
+  check("Loop212 LinkedText case-insensitive + real-host guard",
+    linked.includes(")/gi;") && linked.includes("hasRealHost")
+      && linked.includes('link.includes("@")'));
+  const pwInput = readFileSync(
+    new URL("../components/PasswordInput.tsx", import.meta.url), "utf8");
+  check("Loop213 PasswordInput show/hide + caps-lock warning",
+    pwInput.includes('"Hide password"') && pwInput.includes('"Show password"')
+      && pwInput.includes("aria-pressed")
+      && pwInput.includes('getModifierState("CapsLock")')
+      && pwInput.includes("Caps Lock is on."));
+  for (const [label, file] of [
+    ["AuthForm", "../components/AuthForm.tsx"],
+    ["settings", "../app/settings/page.tsx"],
+    ["PasswordRecovery", "../components/PasswordRecovery.tsx"],
+  ]) {
+    const src = readFileSync(new URL(file, import.meta.url), "utf8");
+    check(`Loop213 ${label} uses PasswordInput, no bare password field`,
+      src.includes("<PasswordInput") && !src.includes('type="password"'));
+  }
+  // Space at either end: rejected with a clear message, and the
+  // common-password dodge (" hopevia123 ") is closed with it.
+  for (const [label, password] of [
+    ["leading space", " hopevia-test-123"],
+    ["trailing space", "hopevia-test-123 "],
+    ["common password padded", " hopevia123 "],
+  ]) {
+    const { r: sr } = await signup("Space Pw",
+      `spacepw-${label.replace(/\W+/g, "")}-${stamp}@example.com`, password);
+    check(`Loop213 signup rejects ${label}`,
+      sr.status === 400
+        && JSON.stringify(sr.body).includes("start or end with a space"),
+      `status=${sr.status} body=${JSON.stringify(sr.body)}`);
+  }
+  // Login form is client-rendered (SSR shows Loading), so count the
+  // fields in source: AuthForm 1 + settings 5 + reset 2 = all 8.
+  const pwCount = ["../components/AuthForm.tsx", "../app/settings/page.tsx",
+    "../components/PasswordRecovery.tsx"]
+    .map((f) => readFileSync(new URL(f, import.meta.url), "utf8"))
+    .join("").split("<PasswordInput").length - 1;
+  check("Loop213 all 8 password fields use PasswordInput",
+    pwCount === 8, `count=${pwCount}`);
+}
+
+// --- Loop 214: credential-change throttle + in-app notice ---
+{
+  const { c: credUser, r: credSignup } = await signup("Cred Tester",
+    `cred214-${stamp}@example.com`);
+  check("Loop214 setup signup 201", credSignup.status === 201,
+    `got ${credSignup.status}`);
+  let all400 = true;
+  for (let i = 0; i < 10; i++) {
+    const wr = await credUser("/api/settings/email", { method: "POST",
+      body: JSON.stringify({ email: `cred214-new-${stamp}@example.com`,
+        currentPassword: `wrong-guess-${i}` }) });
+    if (wr.status !== 400) all400 = false;
+  }
+  check("Loop214 first 10 wrong current-password tries -> 400", all400);
+  const locked = await credUser("/api/settings/email", { method: "POST",
+    body: JSON.stringify({ email: `cred214-new-${stamp}@example.com`,
+      currentPassword: "hopevia-test-123" }) });
+  check("Loop214 11th try locked 429 even with correct password",
+    locked.status === 429, `got ${locked.status}`);
+  const lockedPw = await credUser("/api/settings/password",
+    { method: "POST", body: JSON.stringify({
+      currentPassword: "hopevia-test-123",
+      newPassword: "hopevia-test-456" }) });
+  check("Loop214 password form shares the lock (429)",
+    lockedPw.status === 429, `got ${lockedPw.status}`);
+
+  // Success clears the counter and leaves in-app notices.
+  const { c: noteUser } = await signup("Notice Tester",
+    `note214-${stamp}@example.com`);
+  for (let i = 0; i < 3; i++)
+    await noteUser("/api/settings/email", { method: "POST",
+      body: JSON.stringify({ email: `note214-new-${stamp}@example.com`,
+        currentPassword: "wrong-guess" }) });
+  const emailOk = await noteUser("/api/settings/email", { method: "POST",
+    body: JSON.stringify({ email: `note214-new-${stamp}@example.com`,
+      currentPassword: "hopevia-test-123" }) });
+  check("Loop214 email change still works under the cap",
+    emailOk.status === 200, `got ${emailOk.status}`);
+  let cleared = true;
+  for (let i = 0; i < 9; i++) {
+    const wr = await noteUser("/api/settings/password", { method: "POST",
+      body: JSON.stringify({ currentPassword: "wrong-guess",
+        newPassword: "hopevia-test-456" }) });
+    if (wr.status !== 400) cleared = false;
+  }
+  check("Loop214 success cleared the failure counter", cleared);
+  const pwOk = await noteUser("/api/settings/password", { method: "POST",
+    body: JSON.stringify({ currentPassword: "hopevia-test-123",
+      newPassword: "hopevia-test-456" }) });
+  check("Loop214 password change 200", pwOk.status === 200,
+    `got ${pwOk.status}`);
+  const notes = await noteUser("/api/notifications");
+  const types = (notes.body?.items ?? []).map((n) => n.type);
+  check("Loop214 email change left an in-app notice",
+    types.includes("account_email_changed"),
+    `types=${JSON.stringify(types)}`);
+  check("Loop214 password change left an in-app notice",
+    types.includes("account_password_changed"),
+    `types=${JSON.stringify(types)}`);
+  const emailNote = (notes.body?.items ?? [])
+    .find((n) => n.type === "account_email_changed");
+  check("Loop214 email notice names old and new address",
+    !!emailNote && emailNote.body.includes(`note214-${stamp}@example.com`)
+      && emailNote.body.includes(`note214-new-${stamp}@example.com`));
+  const { readFileSync } = await import("node:fs");
+  const schema214 = readFileSync(
+    new URL("../supabase/schema.sql", import.meta.url), "utf8");
+  check("Loop214 schema RPC allows self credential notices only",
+    schema214.includes("'account_email_changed'")
+      && schema214.includes("'account_password_changed'")
+      && schema214.includes("allowed := p_user_id = auth.uid()"));
+  const notifPage = readFileSync(
+    new URL("../app/notifications/page.tsx", import.meta.url), "utf8");
+  check("Loop214 notifications page labels credential notices",
+    notifPage.includes("account_email_changed")
+      && notifPage.includes("account_password_changed"));
+}
+
 console.log(`\nLoop functional: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

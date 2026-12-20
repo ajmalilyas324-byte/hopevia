@@ -115,6 +115,7 @@ const rateRef = globalThis as unknown as {
   __hopeviaCampaignDraftTimes?: Map<string, number[]>;
   __hopeviaUpdateTimes?: Map<string, number[]>;
   __hopeviaSettingsTimes?: Map<string, number[]>;
+  __hopeviaCredentialFailures?: Map<string, number[]>;
 };
 const loginFailures = rateRef.__hopeviaLoginFailures ??= new Map();
 const loginEmailFailures = rateRef.__hopeviaLoginEmailFailures ??= new Map();
@@ -126,6 +127,11 @@ const campaignSubmitTimes = rateRef.__hopeviaCampaignSubmitTimes ??= new Map();
 const campaignDraftTimes = rateRef.__hopeviaCampaignDraftTimes ??= new Map();
 const updateTimes = rateRef.__hopeviaUpdateTimes ??= new Map();
 const settingsTimes = rateRef.__hopeviaSettingsTimes ??= new Map();
+// Loop 214: wrong current-password guesses on the email/password
+// change forms — separate from settingsTimes so ordinary settings
+// saves never eat into (or get blocked by) this guard.
+const credentialFailures =
+  rateRef.__hopeviaCredentialFailures ??= new Map();
 const LOGIN_MAX_FAILURES = 10;
 const LOGIN_EMAIL_MAX_FAILURES = 30; // Loop 171: distributed guessing cap
 const LOGIN_WINDOW_MS = 15 * 60_000;
@@ -140,6 +146,8 @@ const CAMPAIGN_SUBMIT_MAX_PER_HOUR = 5; // per user, into the review queue
 const CAMPAIGN_DRAFT_MAX_PER_HOUR = 20; // per user, drafts stay generous
 const UPDATE_MAX_PER_HOUR = 10; // per campaign
 const SETTINGS_MAX_PER_HOUR = 30; // per user, lightest write path
+const CREDENTIAL_MAX_FAILURES = 10; // Loop 214, same shape as login
+const CREDENTIAL_WINDOW_MS = 15 * 60_000;
 
 function recentHits(map: Map<string, number[]>, key: string, windowMs: number) {
   const cutoff = Date.now() - windowMs;
@@ -156,6 +164,24 @@ function rateLimit(
   if (hits.length >= max) fail(429, message);
   hits.push(Date.now());
   map.set(key, hits);
+}
+
+/** Loop 214: a stolen session must not get unlimited guesses at the
+ * current password on the email/password change forms — 10 wrong
+ * tries in 15 minutes locks both forms (even for the right
+ * password, like the login throttle) until the window passes.
+ * Success clears the counter. */
+function guardCredentialAttempts(actorId: string) {
+  if (recentHits(credentialFailures, actorId, CREDENTIAL_WINDOW_MS)
+        .length >= CREDENTIAL_MAX_FAILURES)
+    fail(429, "Too many incorrect current-password attempts. " +
+      "Please wait 15 minutes and try again.");
+}
+function recordCredentialFailure(actorId: string) {
+  const hits = recentHits(
+    credentialFailures, actorId, CREDENTIAL_WINDOW_MS);
+  hits.push(Date.now());
+  credentialFailures.set(actorId, hits);
 }
 
 /* ------------------------------ Auth ------------------------------ */
@@ -3525,16 +3551,34 @@ export async function changeEmail(
   if (!currentPassword) fail(400, "Please enter your current password.");
   if (email === normalizeEmail(actor.email))
     fail(400, "That is already your email address.");
+  // Loop 214 Minor 1: throttle current-password guessing (see
+  // guardCredentialAttempts) before either backend checks it.
+  guardCredentialAttempts(actor.id);
 
   if (getMode() === "demo") {
     const store = getDemoStore();
     const user = store.users.find((u) => u.id === actor.id);
     if (!user) fail(404, "Account not found.");
-    if (user!.passwordHash !== hashPassword(currentPassword))
+    if (user!.passwordHash !== hashPassword(currentPassword)) {
+      recordCredentialFailure(actor.id);
       fail(400, "Current password is incorrect.");
+    }
     if (store.users.some((u) => u.id !== actor.id && normalizeEmail(u.email) === email))
       fail(409, "That email address cannot be used. Please use a different one.");
+    const oldEmail = user!.email;
     user!.email = email;
+    credentialFailures.delete(actor.id);
+    // Loop 214 Minor 2: the account's most important change leaves
+    // an in-app record the owner can see (best-effort, like the
+    // admin notices — the change itself already succeeded).
+    try {
+      await notifyUser(backend(token), actor.id,
+        "account_email_changed", "Your sign-in email was changed",
+        `Your sign-in email was changed from ${oldEmail} to ${email} ` +
+        `on ${nowIso().slice(0, 10)}. Other sessions were signed out. ` +
+        "If you did not do this, please contact us through the " +
+        "Contact page right away.");
+    } catch { /* best-effort */ }
     for (const [sessionToken, uid] of store.sessions)
       if (uid === actor.id && sessionToken !== token)
         store.sessions.delete(sessionToken);
@@ -3549,7 +3593,10 @@ export async function changeEmail(
     method: "POST",
     body: JSON.stringify({ email: actor.email, password: currentPassword }),
   });
-  if (!check.ok) fail(400, "Current password is incorrect.");
+  if (!check.ok) {
+    recordCredentialFailure(actor.id);
+    fail(400, "Current password is incorrect.");
+  }
   const { ok, body } = await supabaseFetch("/auth/v1/user", {
     method: "PUT", body: JSON.stringify({ email }),
   }, token);
@@ -3560,6 +3607,22 @@ export async function changeEmail(
       fail(409, "That email address cannot be used. Please use a different one.");
     fail(400, msg || "Email could not be changed. Please try again.");
   }
+  credentialFailures.delete(actor.id);
+  // Loop 214 Minor 2: in-app record of the request. Supabase sends
+  // the confirmation link only to the NEW address, so this notice
+  // (readable while still signed in with the old email) is the
+  // owner's warning if the session was not theirs. Best-effort:
+  // on a live database that has not run the updated schema block
+  // yet the RPC rejects the new type and the change still stands.
+  try {
+    await notifyUser(backend(token), actor.id,
+      "account_email_changed", "Email change requested",
+      `An email change from ${actor.email} to ${email} was ` +
+      `requested on ${nowIso().slice(0, 10)}. Your sign-in email ` +
+      "changes only after the confirmation link sent to the new " +
+      "address is opened. If you did not do this, please contact " +
+      "us through the Contact page right away.");
+  } catch { /* best-effort */ }
   return {
     message: "Confirmation link sent to your new email. Your sign-in email " +
       "changes only after you open that link; until then keep signing in " +
@@ -3582,14 +3645,29 @@ export async function changePassword(
   const { currentPassword, newPassword } =
     (parsed as { value: { currentPassword: string; newPassword: string } }).value;
   requireConfigured();
+  // Loop 214 Minor 1: same current-password throttle as email change.
+  guardCredentialAttempts(actor.id);
 
   if (getMode() === "demo") {
     const store = getDemoStore();
     const user = store.users.find((u) => u.id === actor.id);
     if (!user) fail(404, "Account not found.");
-    if (user!.passwordHash !== hashPassword(currentPassword))
+    if (user!.passwordHash !== hashPassword(currentPassword)) {
+      recordCredentialFailure(actor.id);
       fail(400, "Current password is incorrect.");
+    }
     user!.passwordHash = hashPassword(newPassword);
+    credentialFailures.delete(actor.id);
+    // Loop 214 Minor 2 (same class): password change also leaves an
+    // in-app record. Best-effort.
+    try {
+      await notifyUser(backend(token), actor.id,
+        "account_password_changed", "Your password was changed",
+        `Your password was changed on ${nowIso().slice(0, 10)}. ` +
+        "Other sessions were signed out. If you did not do this, " +
+        "please use Forgot password and contact us through the " +
+        "Contact page right away.");
+    } catch { /* best-effort */ }
     // Loop 01: other sessions are signed out; this one stays.
     for (const [sessionToken, uid] of store.sessions)
       if (uid === actor.id && sessionToken !== token)
@@ -3601,7 +3679,10 @@ export async function changePassword(
     method: "POST",
     body: JSON.stringify({ email: actor.email, password: currentPassword }),
   });
-  if (!check.ok) fail(400, "Current password is incorrect.");
+  if (!check.ok) {
+    recordCredentialFailure(actor.id);
+    fail(400, "Current password is incorrect.");
+  }
   const { ok, body } = await supabaseFetch("/auth/v1/user", {
     method: "PUT", body: JSON.stringify({ password: newPassword }),
   }, token);
@@ -3610,6 +3691,16 @@ export async function changePassword(
     fail(400, str(b.msg) || str(b.message) ||
       "Password could not be changed. Please try again.");
   }
+  credentialFailures.delete(actor.id);
+  // Loop 214 Minor 2 (same class): in-app record, best-effort.
+  try {
+    await notifyUser(backend(token), actor.id,
+      "account_password_changed", "Your password was changed",
+      `Your password was changed on ${nowIso().slice(0, 10)}. ` +
+      "Other sessions were signed out. If you did not do this, " +
+      "please use Forgot password and contact us through the " +
+      "Contact page right away.");
+  } catch { /* best-effort */ }
   // Loop 01: revoke other sessions (best-effort — the password change
   // itself already succeeded).
   try {

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import CampaignCard from "@/components/CampaignCard";
 import ConfigNotice from "@/components/ConfigNotice";
+import SearchSuggestions from "@/components/SearchSuggestions";
 import { CATEGORIES } from "@/lib/categories";
 import { getMode } from "@/lib/config";
 import { getRepository } from "@/lib/data/repository";
@@ -149,7 +150,14 @@ export default async function DiscoverPage({
               leaves a stale word that disagrees with the URL (Loop 136). */}
           {/* Loop 158: no maxLength — paste must not be silently cut; the server caps the query. */}
           <input key={params.q ?? ""} name="q" type="search" defaultValue={params.q ?? ""} placeholder="Search by cause, name or keyword…"
-            aria-label="Search campaigns" className="min-w-0 flex-1 bg-transparent px-4 py-2.5 outline-none" />
+            aria-label="Search campaigns" list="discover-search-suggestions"
+            autoComplete="off"
+            className="min-w-0 flex-1 bg-transparent px-4 py-2.5 outline-none" />
+          <SearchSuggestions id="discover-search-suggestions" values={[
+            ...result.items.map((c) => c.title),
+            ...result.items.map((c) => c.creatorName),
+            ...categories.map((c) => c.name),
+          ]} />
           {category && <input type="hidden" name="category" value={category} />}
           {status && <input type="hidden" name="status" value={status} />}
           {verifiedOnly && <input type="hidden" name="verified" value="1" />}

@@ -108,6 +108,50 @@ export default function CampaignUpdates({
           <p className="mt-1 text-sm text-muted">
             Only you, the campaign owner, can post here.
           </p>
+          {/* UI round 10 (GoFundMe/Kickstarter update cadence):
+              first update within the first week, then weekly or at
+              milestones; structure = progress, thanks, still needed.
+              Age line is derived from the real latest update. */}
+          {!editingId && (
+            <p className="mt-2 rounded-xl bg-teal-50 px-4 py-3 text-sm text-teal-dark">
+              {updates.length === 0
+                ? "Tip: post your first update within the first week — supporters who hear from you early are more likely to share again."
+                : (() => {
+                    const days = Math.floor((Date.now()
+                      - new Date(updates[0].createdAt).getTime()) / 86400000);
+                    return days >= 7
+                      ? `It has been ${days} days since your last update. A short progress note keeps supporters engaged.`
+                      : "Tip: a short update every week, or at each milestone, keeps supporters engaged.";
+                  })()}
+            </p>
+          )}
+          {!editingId && (
+            <div className="mt-3 flex flex-wrap gap-2" aria-label="Update starters">
+              {([
+                ["Milestone", "Milestone reached — thank you!",
+                  "We have reached a new milestone.\n\nThank you to everyone who supported and shared so far.\n\nWhat is still needed: "],
+                ["Thank you", "Thank you, supporters",
+                  "Thank you to everyone who has supported and shared this campaign.\n\nHere is what your support is making possible: "],
+                ["Progress", "Progress update",
+                  "Here is what has happened since the last update: \n\nWhat comes next: "],
+                ["Still needed", "What is still needed",
+                  "We are getting closer, and this is what is still needed: \n\nPlease share this campaign with one person who may care."],
+              ] as const).map(([label, t, b]) => (
+                <button key={label} type="button"
+                  onClick={() => {
+                    if (title.trim() || body.trim()) {
+                      setNotice("Starter not applied — clear the title and text first if you want to use one.");
+                      return;
+                    }
+                    setTitle(t); setBody(b); setNotice("");
+                    document.getElementById("update-body")?.focus();
+                  }}
+                  className="min-h-11 rounded-full border border-line bg-card px-4 text-sm font-bold text-heading hover:border-teal-brand">
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
           <label className="mt-4 block text-sm font-medium text-muted" htmlFor="update-title">
             Update title
           </label>
