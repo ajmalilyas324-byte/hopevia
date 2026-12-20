@@ -35,6 +35,10 @@ const ACTION_LABELS: Record<string, string> = {
 export default function AdminActivityPage() {
   const router = useRouter();
   const [items, setItems] = useState<AdminAuditEntry[] | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [action, setAction] = useState("");
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -44,9 +48,36 @@ export default function AdminActivityPage() {
       setError("Only an admin can open this page. Your account role is “user”.");
       return;
     }
-    const data = await api<{ items: AdminAuditEntry[] }>("/api/admin/activity");
-    setItems(data.items);
+    const data = await api<{ items: AdminAuditEntry[]; hasMore: boolean }>(
+      "/api/admin/activity?limit=50");
+    setItems(data.items); setHasMore(data.hasMore);
   }, [router]);
+  // Loop 220: filter/search server-side + Load older pagination,
+  // so entries past the first page are never silently hidden.
+  const fetchPage = async (offset: number, act: string, q: string) => {
+    const sp = new URLSearchParams({ limit: "50", offset: String(offset) });
+    if (act) sp.set("action", act);
+    if (q.trim()) sp.set("q", q.trim());
+    return api<{ items: AdminAuditEntry[]; hasMore: boolean }>(
+      `/api/admin/activity?${sp}`);
+  };
+  const applyFilter = async (act: string, q: string) => {
+    setBusy(true);
+    try {
+      const data = await fetchPage(0, act, q);
+      setItems(data.items); setHasMore(data.hasMore);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not load."); }
+    finally { setBusy(false); }
+  };
+  const loadOlder = async () => {
+    if (!items) return;
+    setBusy(true);
+    try {
+      const data = await fetchPage(items.length, action, query);
+      setItems([...items, ...data.items]); setHasMore(data.hasMore);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not load."); }
+    finally { setBusy(false); }
+  };
 
   useEffect(() => {
     load().catch((e) => setError(e instanceof Error ? e.message : "Could not load."));
@@ -75,9 +106,36 @@ export default function AdminActivityPage() {
         campaign&apos;s status history.
       </p>
       <AdminNav active="activity" />
+      <div className="mt-5 flex flex-wrap gap-3">
+        <label className="text-sm font-bold text-heading">Action
+          <select value={action} disabled={busy}
+            onChange={(e) => { setAction(e.target.value); applyFilter(e.target.value, query); }}
+            className="mt-1 block min-h-11 rounded-xl border border-line bg-card px-3 py-2 font-normal">
+            <option value="">All actions</option>
+            {Object.entries(ACTION_LABELS).map(([v, l]) =>
+              <option key={v} value={v}>{l}</option>)}
+          </select>
+        </label>
+        <form className="flex-1 min-w-52" onSubmit={(e) => { e.preventDefault(); applyFilter(action, query); }}>
+          <label className="text-sm font-bold text-heading">Search person or detail
+            <span className="mt-1 flex gap-2">
+              <input value={query} onChange={(e) => setQuery(e.target.value)}
+                placeholder="Name or keyword" maxLength={120}
+                className="min-h-11 w-full rounded-xl border border-line bg-card px-3 py-2 font-normal" />
+              <button type="submit" disabled={busy}
+                className="min-h-11 shrink-0 rounded-xl bg-teal-brand px-4 font-bold text-white disabled:opacity-60">
+                Search</button>
+            </span>
+          </label>
+        </form>
+      </div>
+      <p role="status" className="mt-3 text-sm text-muted">
+        Showing {items.length} {items.length === 1 ? "entry" : "entries"}
+        {hasMore ? " — older entries exist below." : "."}
+      </p>
       {items.length === 0 ? (
         <div className="mt-6 rounded-2xl border border-line bg-card px-6 py-14 text-center">
-          <p className="text-lg font-semibold text-heading">No admin activity yet</p>
+          <p className="text-lg font-semibold text-heading">{action || query ? "No matching activity" : "No admin activity yet"}</p>
           <p className="mt-2 text-muted">
             When an admin verifies, promotes, deactivates or deletes a
             user, changes the site branding, refunds a contribution or
@@ -124,6 +182,12 @@ export default function AdminActivityPage() {
             </li>
           ))}
         </ul>
+      )}
+      {hasMore && (
+        <button type="button" disabled={busy} onClick={loadOlder}
+          className="mt-5 min-h-11 rounded-2xl border-2 border-line bg-card px-6 py-3 font-bold text-heading disabled:opacity-60">
+          {busy ? "Loading…" : "Load older entries"}
+        </button>
       )}
     </div>
   );

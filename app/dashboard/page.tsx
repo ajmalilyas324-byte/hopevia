@@ -180,7 +180,7 @@ export default function CreatorDashboardPage() {
               </div>
             ))}
           </div>
-          {t && t.contributions === 0 && (
+          {t && t.contributions === 0 && t.campaigns > 0 && (
             <p className="mt-3 text-sm text-muted">
               No contributions yet — share your campaign link to get the first one.
             </p>

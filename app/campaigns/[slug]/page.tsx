@@ -248,10 +248,16 @@ export default async function CampaignDetailPage({
                       {campaign.categoryName ? ` · ${campaign.categoryName}` : ""}
                     </p>
                   </div>
-                  <Link href="/contact"
-                    className="inline-flex min-h-11 shrink-0 items-center rounded-full border-2 border-teal-brand px-6 py-2.5 font-bold text-teal-dark hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-brand print:hidden">
-                    Contact
-                  </Link>
+                  <span className="flex shrink-0 flex-wrap gap-2 print:hidden">
+                    <Link href={`/discover?q=${encodeURIComponent(campaign.creatorName)}`}
+                      className="inline-flex min-h-11 items-center rounded-full border border-line px-5 py-2.5 font-bold text-teal-dark hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-brand">
+                      More by this organizer
+                    </Link>
+                    <Link href="/contact"
+                      className="inline-flex min-h-11 items-center rounded-full border-2 border-teal-brand px-6 py-2.5 font-bold text-teal-dark hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-brand">
+                      Contact
+                    </Link>
+                  </span>
                 </section>
               </>
             )}

@@ -154,6 +154,31 @@ export default async function DiscoverPage({
           : ""}
       </p>
 
+      {/* UIR14: active-filter chips with one-tap remove (Kickstarter
+          filter pattern) — each chip drops only its own filter. */}
+      {hasFilters && (
+        <div className="mt-4 flex flex-wrap items-center gap-2" aria-label="Active filters">
+          <span className="text-sm font-semibold text-muted">Active filters:</span>
+          {[
+            params.q ? { label: `Search: ${params.q}`, href: link({ q: undefined }) } : null,
+            category ? { label: CATEGORIES.find((c) => c.slug === category)?.name ?? category, href: link({ category: undefined }) } : null,
+            status ? { label: status === "live" ? "Live" : "Funded", href: link({ status: undefined }) } : null,
+            verifiedOnly ? { label: "Verified only", href: link({ verified: undefined }) } : null,
+            endingSoon ? { label: "Ending soon", href: link({ ending: undefined }) } : null,
+            sort !== "newest" ? { label: `Sort: ${SORTS.find((s) => s.value === sort)?.label ?? sort}`, href: link({ sort: "newest" }) } : null,
+          ].filter(Boolean).map((f) => (
+            <Link key={f!.label} href={f!.href}
+              aria-label={`Remove filter ${f!.label}`}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-navy px-4 py-3 text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-brand focus-visible:ring-offset-2">
+              {f!.label} <span aria-hidden="true">×</span>
+            </Link>
+          ))}
+          <Link href="/discover" className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-teal-dark underline">
+            Clear all
+          </Link>
+        </div>
+      )}
+
       {/* Search + sort on one line (stacked on mobile): sort is a
           proper dropdown, visually separate from the filter chips
           (audit #7 — sort pills looked identical to filters). Both

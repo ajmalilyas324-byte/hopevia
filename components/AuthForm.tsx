@@ -83,6 +83,14 @@ function AuthFormInner({ kind, siteName }: { kind: "login" | "signup"; siteName:
             autoComplete={kind === "signup" ? "new-password" : "current-password"}
             onChange={setPassword}
             placeholder={kind === "signup" ? "8–72 characters" : "Your password"} required />
+          {/* UIR16: rule as visible text, not placeholder-only
+              (placeholder disappears while typing). */}
+          {kind === "signup" && (
+            <p className="mt-1.5 text-sm text-muted">
+              Use 8–72 characters. You will use this password to sign in
+              and to confirm sensitive changes in Settings.
+            </p>
+          )}
         </div>
         {kind === "login" && (
           <p className="text-right text-sm">
@@ -101,6 +109,18 @@ function AuthFormInner({ kind, siteName }: { kind: "login" | "signup"; siteName:
           className="w-full rounded-2xl bg-teal-brand py-4 text-lg font-bold text-white hover:bg-teal-dark disabled:opacity-60">
           {busy ? "Please wait…" : kind === "signup" ? "Create account" : "Sign in"}
         </button>
+        {/* UIR16: what the account is for + the rules, before the
+            account exists (onboarding trust, no hidden terms). */}
+        {kind === "signup" && (
+          <p className="text-center text-sm text-muted">
+            With one account you can contribute (demo — no real money),
+            start a campaign, and track your giving. By creating an
+            account you agree to the{" "}
+            <Link href="/terms" className="font-bold text-teal-dark">Terms</Link>{" "}
+            and{" "}
+            <Link href="/privacy" className="font-bold text-teal-dark">Privacy page</Link>.
+          </p>
+        )}
         <p className="text-center text-sm text-muted">
           {kind === "signup" ? (
             <>Already have an account?{" "}

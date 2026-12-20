@@ -8,7 +8,7 @@ import { normalizeAmountDigits, parseWholeDollars } from "@/lib/amount-input";
 import { CATEGORIES, categoryBySlug } from "@/lib/categories";
 import { api } from "@/lib/client/api";
 import { daysLeftLabel, formatUSD } from "@/lib/progress";
-import type { Campaign } from "@/lib/types";
+import type { Campaign, CampaignWithProgress } from "@/lib/types";
 import CharCount from "@/components/CharCount";
 import { validateCampaignInput } from "@/lib/validation";
 
@@ -21,7 +21,7 @@ const labelCls = "block font-bold text-heading";
  * Buttons depend on status: draft/rejected -> Save draft + Submit;
  * live/funded -> Save changes with goal + end date locked.
  */
-export default function CampaignForm({ existing }: { existing?: Campaign }) {
+export default function CampaignForm({ existing }: { existing?: Campaign & Partial<Pick<CampaignWithProgress,"raised"|"supporters"|"percent">> }) {
   const router = useRouter();
   const locked = existing
     ? ["live", "funded", "closed"].includes(existing.status) : false;
@@ -362,16 +362,22 @@ export default function CampaignForm({ existing }: { existing?: Campaign }) {
                   : "Your story will appear here as you write it."}
               </p>
               <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-line">
-                <div className="h-full w-0 rounded-full bg-teal-brand" />
+                <div className="h-full rounded-full bg-teal-brand"
+                  style={{ width: `${Math.min(100, existing?.percent ?? 0)}%` }} />
               </div>
               <div className="mt-3 flex items-baseline justify-between gap-2">
-                <span className="text-lg font-bold">$0</span>
-                <span className="font-bold text-teal-dark">0%</span>
+                <span className="text-lg font-bold">{formatUSD(existing?.raised ?? 0)}</span>
+                <span className="font-bold text-teal-dark">{existing?.percent ?? 0}%</span>
               </div>
               <div className="mt-1 flex items-center justify-between gap-2 text-sm text-muted">
-                <span>of {formatUSD(goalNumber)} goal</span>
-                <span>{daysLeftLabel(daysLeft, endDate ? `${endDate}T23:59:59Z` : undefined)}</span>
+                <span>{goalNumber > 0 ? `of ${formatUSD(goalNumber)} goal` : "Set a goal amount"}</span>
+                <span>{endDate ? daysLeftLabel(daysLeft, `${endDate}T23:59:59Z`) : "Pick an end date"}</span>
               </div>
+              {existing && (existing.supporters ?? 0) > 0 && (
+                <p className="mt-1 text-sm text-muted">
+                  {existing.supporters} supporter{existing.supporters === 1 ? "" : "s"} so far
+                </p>
+              )}
             </div>
           </div>
         </section>

@@ -617,7 +617,7 @@ interface Backend {
   /* Loop 166: admin audit trail (user actions; branding writes its
    * own row in lib/server/branding.ts). */
   insertAuditLog(entry: AdminAuditEntry): Promise<void>;
-  listAuditLog(limit: number): Promise<AdminAuditEntry[]>;
+  listAuditLog(limit: number, offset?: number, action?: string, q?: string): Promise<AdminAuditEntry[]>;
   /** Loop 166 Note: roles for history labelling (id -> role).
    * Server-side only — the ids themselves never reach the browser. */
   listRoles(ids: string[]): Promise<Map<string, string>>;
@@ -872,10 +872,14 @@ class DemoBackend implements Backend {
   async insertAuditLog(entry: AdminAuditEntry) {
     this.store.adminAuditLog.push(entry);
   }
-  async listAuditLog(limit: number) {
+  async listAuditLog(limit: number, offset = 0, action = "", q = "") {
+    const needle = q.trim().toLowerCase();
     return [...this.store.adminAuditLog]
+      .filter((e) => (!action || e.action === action) &&
+        (!needle || `${e.actorLabel} ${e.targetLabel} ${e.detail}`
+          .toLowerCase().includes(needle)))
       .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))
-      .slice(0, limit);
+      .slice(offset, offset + limit);
   }
   async listRoles(ids: string[]) {
     const wanted = new Set(ids);
@@ -1398,10 +1402,14 @@ class SupabaseBackend implements Backend {
       }),
     });
   }
-  async listAuditLog(limit: number): Promise<AdminAuditEntry[]> {
-    const rows = await this.rest(
-      "admin_audit_log?select=*&order=created_at.desc" +
-      `&limit=${limit}`) as Row[];
+  async listAuditLog(limit: number, offset = 0, action = "", q = ""): Promise<AdminAuditEntry[]> {
+    let path = "admin_audit_log?select=*&order=created_at.desc" +
+      `&limit=${limit}&offset=${offset}`;
+    if (action) path += `&action=eq.${encodeURIComponent(action)}`;
+    const needle = q.trim().replace(/[%*,()]/g, " ").trim();
+    if (needle) path += "&or=" + encodeURIComponent(
+      `(actor_label.ilike.*${needle}*,target_label.ilike.*${needle}*,detail.ilike.*${needle}*)`);
+    const rows = await this.rest(path) as Row[];
     return rows.map((r) => ({
       id: str(r.id), actorId: str(r.actor_id),
       actorLabel: str(r.actor_label), action: str(r.action),
@@ -1716,7 +1724,9 @@ export async function getCampaignForEdit(token: string, actor: Profile, id: stri
   // nonexistent id; no existence oracle for draft campaign ids.
   if (!campaign || (campaign!.creatorId !== actor.id && actor.role !== "admin"))
     fail(404, "Campaign not found.");
-  return publicCampaign(campaign!);
+  // Loop 219: edit preview needs real progress, not hardcoded $0/0%.
+  return withProgress(publicCampaign(campaign!),
+    await be.listContributions(campaign!.id));
 }
 
 /**
@@ -2862,11 +2872,17 @@ async function writeAuditLog(
 
 /** Loop 166: admin-only audit list for /admin/activity. */
 export async function adminActivity(
-  token: string, actor: Profile, limit = 100,
-): Promise<{ items: AdminAuditEntry[] }> {
+  token: string, actor: Profile, limit = 100, offset = 0,
+  action = "", q = "",
+): Promise<{ items: AdminAuditEntry[]; hasMore: boolean; offset: number }> {
   requireAdmin(actor);
-  const capped = Math.min(200, Math.max(1, Math.floor(limit) || 100));
-  return { items: await backend(token).listAuditLog(capped) };
+  const capped = Math.min(100, Math.max(1, Math.floor(limit) || 100));
+  const off = Math.max(0, Math.floor(offset) || 0);
+  // Loop 220: fetch one extra row so the page knows older entries
+  // exist instead of silently hiding everything past the cap.
+  const rows = await backend(token).listAuditLog(
+    capped + 1, off, action.slice(0, 60), q.slice(0, 120));
+  return { items: rows.slice(0, capped), hasMore: rows.length > capped, offset: off };
 }
 
 export async function adminUserAction(

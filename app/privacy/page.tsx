@@ -10,7 +10,7 @@ export const metadata = {
 
 export default async function PrivacyPage() {
   const { siteName } = await getBranding();
-  const h2 = "mt-8 text-xl font-bold text-heading";
+  const h2 = "mt-8 scroll-mt-24 text-xl font-bold text-heading";
   const p = "mt-3 leading-relaxed text-muted";
   return (
     <div className="mx-auto max-w-3xl px-4 py-12">
@@ -21,7 +21,23 @@ export default async function PrivacyPage() {
         bank details are ever asked for or stored.
       </p>
 
-      <h2 className={h2}>What we store</h2>
+      {/* UIR15: on-this-page anchors so a visitor can jump straight
+          to download/delete/cookies instead of scanning the page. */}
+      <nav aria-label="On this page" className="mt-6 flex flex-wrap gap-2">
+        {[
+          ["#what-we-store", "What we store"],
+          ["#what-others-see", "What others can see"],
+          ["#download", "Download your data"],
+          ["#delete", "Delete your account"],
+          ["#cookies", "Cookies"],
+        ].map(([href, label]) => (
+          <a key={href} href={href} className="inline-flex min-h-11 items-center rounded-full border border-line bg-card px-4 text-sm font-bold text-heading hover:border-teal-brand">
+            {label}
+          </a>
+        ))}
+      </nav>
+
+      <h2 id="what-we-store" className={h2}>What we store</h2>
       <p className={p}>
         When you create an account we store your display name and email
         address. Your password is stored only as a secure hash by the
@@ -31,7 +47,7 @@ export default async function PrivacyPage() {
         and notifications about your campaigns and contributions.
       </p>
 
-      <h2 className={h2}>What other people can see</h2>
+      <h2 id="what-others-see" className={h2}>What other people can see</h2>
       <p className={p}>
         Your display name and verified-creator label appear on your live
         campaigns. On a campaign you support, the supporter name and
@@ -41,7 +57,7 @@ export default async function PrivacyPage() {
         admins can see it, to manage accounts.
       </p>
 
-      <h2 className={h2}>Download your data</h2>
+      <h2 id="download" className={h2}>Download your data</h2>
       <p className={p}>
         Signed in, open{" "}
         <Link href="/settings" className="font-bold text-teal-dark">Settings</Link>{" "}
@@ -50,7 +66,7 @@ export default async function PrivacyPage() {
         reports you filed and notifications.
       </p>
 
-      <h2 className={h2}>Delete your account</h2>
+      <h2 id="delete" className={h2}>Delete your account</h2>
       <p className={p}>
         In Settings you can delete your account (your password is asked
         again to confirm). Your name is replaced with &ldquo;Deleted
@@ -64,7 +80,7 @@ export default async function PrivacyPage() {
         a new account.
       </p>
 
-      <h2 className={h2}>Cookies</h2>
+      <h2 id="cookies" className={h2}>Cookies</h2>
       <p className={p}>
         One cookie keeps you signed in. There are no advertising or
         tracking cookies.

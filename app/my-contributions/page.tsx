@@ -106,6 +106,24 @@ export default function MyContributionsPage() {
         <p role="status" className="mt-5 rounded-xl bg-teal-50 px-4 py-3 font-medium text-teal-dark">{notice}</p>
       )}
 
+      {/* UIR16: supporter-dashboard thank-you (Kiva/BMC pattern),
+          derived from real totals only; demo label kept. */}
+      {t && t.completedCount > 0 && (
+        <p className="mt-5 rounded-2xl border border-line bg-teal-50 px-5 py-4 font-medium text-teal-dark">
+          Thank you — you have supported {t.campaignsSupported}{" "}
+          {t.campaignsSupported === 1 ? "campaign" : "campaigns"} with{" "}
+          {formatUSD(t.totalGiven)} in demo contributions.{" "}
+          <Link href="/discover" className="font-bold underline">
+            Discover more campaigns
+          </Link>{" "}
+          or{" "}
+          <Link href="/saved" className="font-bold underline">
+            see your saved campaigns
+          </Link>
+          .
+        </p>
+      )}
+
       {t && (
         <section className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Your giving totals">
           {[
@@ -122,17 +140,36 @@ export default function MyContributionsPage() {
         </section>
       )}
 
+      {/* UIR16: counts on filter chips (GlobalGiving pattern) so a
+          tab never looks empty before it is opened. Counts come
+          from the same totals the cards above use. */}
       <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="Filter by status">
-        {FILTERS.map((f) => (
-          <button key={f.value} type="button"
-            onClick={() => { setFilter(f.value); setPage(1); }}
-            aria-pressed={filter === f.value}
-            className={`rounded-full px-4 py-3 text-sm font-semibold ${filter === f.value
-              ? "bg-navy text-white" : "border border-line bg-card text-muted"}`}>
-            {f.label}
-          </button>
-        ))}
+        {FILTERS.map((f) => {
+          const count = !t ? null
+            : f.value === "all"
+              ? t.completedCount + t.refundedCount + t.failedCount
+              : f.value === "completed" ? t.completedCount
+              : f.value === "refunded" ? t.refundedCount
+              : t.failedCount;
+          return (
+            <button key={f.value} type="button"
+              onClick={() => { setFilter(f.value); setPage(1); }}
+              aria-pressed={filter === f.value}
+              className={`min-h-11 rounded-full px-4 py-3 text-sm font-semibold ${filter === f.value
+                ? "bg-navy text-white" : "border border-line bg-card text-muted"}`}>
+              {f.label}{count !== null ? ` (${count})` : ""}
+            </button>
+          );
+        })}
       </div>
+      <p className="mt-3 text-sm text-muted">
+        This page is your contribution record. For a copy of everything
+        stored about you, use{" "}
+        <Link href="/settings" className="font-bold text-teal-dark">
+          Download my data in Settings
+        </Link>
+        . Demo contributions have no tax receipt — no real money moves.
+      </p>
 
       {data && data.items.length === 0 ? (
         <div className="mt-6 rounded-2xl border border-line bg-card px-6 py-14 text-center">
@@ -140,7 +177,9 @@ export default function MyContributionsPage() {
             {filter === "all" ? "No contributions yet" : `No ${filter} contributions`}
           </p>
           <p className="mt-2 text-muted">
-            Find a campaign you care about and make your first demo contribution.
+            {filter === "all"
+              ? "Find a campaign you care about and make your first demo contribution."
+              : `Nothing here yet — contributions with ${filter} status will appear on this tab.`}
           </p>
           <Link href="/discover"
             className="mt-5 inline-block rounded-full bg-teal-brand px-6 py-3 font-semibold text-white">

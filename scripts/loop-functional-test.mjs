@@ -4635,5 +4635,65 @@ check("Loop170 schema self-verify guard present",
     r.status === 200 && r.text.includes("Discover campaigns"));
 }
 
+// Loop218 queued fixes + UIR13 more-by-organizer.
+{
+  const { readFileSync } = await import("node:fs");
+  const dash = readFileSync(new URL("../app/dashboard/page.tsx", import.meta.url), "utf8");
+  check("Loop218 dashboard share hint only with a campaign",
+    dash.includes("t.contributions === 0 && t.campaigns > 0"));
+  const mine = readFileSync(new URL("../app/my-contributions/page.tsx", import.meta.url), "utf8");
+  check("Loop218 first-contribution copy only on all filter",
+    mine.includes('filter === "all"') && mine.includes("Nothing here yet"));
+  const detail = readFileSync(new URL("../app/campaigns/[slug]/page.tsx", import.meta.url), "utf8");
+  check("UIR13 more-by-organizer search link",
+    detail.includes("More by this organizer")
+      && detail.includes("/discover?q=${encodeURIComponent(campaign.creatorName)}"));
+}
+
+// UIR14 active-filter removable chips.
+{
+  let r = await modOther("/discover?category=education&verified=1");
+  check("UIR14 active filter chips shown",
+    r.status === 200 && r.text.includes("Active filters:")
+      && r.text.includes("Remove filter Education")
+      && r.text.includes("Remove filter Verified only")
+      && r.text.includes("Clear all"), `status=${r.status}`);
+  r = await modOther("/discover");
+  check("UIR14 no chips without filters",
+    r.status === 200 && !r.text.includes("Active filters:"));
+}
+
+// UIR15 contact topic routing + privacy/terms on-this-page anchors.
+{
+  let r = await modOther("/contact");
+  check("UIR15 contact topic cards + before-you-write checklist",
+    r.status === 200 && r.text.includes("What do you need help with?")
+      && r.text.includes("A campaign looks wrong")
+      && r.text.includes("Refund a demo contribution")
+      && r.text.includes("exact email you signed up with")
+      && r.text.includes("deactivated"), `status=${r.status}`);
+  r = await modOther("/privacy");
+  check("UIR15 privacy on-this-page anchors",
+    r.status === 200 && r.text.includes('href="#delete"')
+      && r.text.includes('id="delete"') && r.text.includes('href="#cookies"'));
+  r = await modOther("/terms");
+  check("UIR15 terms on-this-page anchors",
+    r.status === 200 && r.text.includes('href="#demo-contributions"')
+      && r.text.includes('id="demo-contributions"'));
+}
+
+// Loop219/220 queued fixes.
+{
+  const { readFileSync } = await import("node:fs");
+  const form = readFileSync(new URL("../components/CampaignForm.tsx", import.meta.url), "utf8");
+  check("Loop219 preview real progress + placeholders",
+    form.includes("existing?.raised") && form.includes("Set a goal amount")
+      && form.includes("Pick an end date") && !form.includes('w-0 rounded-full'));
+  const act = readFileSync(new URL("../app/admin/activity/page.tsx", import.meta.url), "utf8");
+  check("Loop220 activity filter/search/load-older",
+    act.includes("Load older entries") && act.includes("All actions")
+      && act.includes("hasMore"));
+}
+
 console.log(`\nLoop functional: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

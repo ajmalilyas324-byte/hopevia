@@ -147,6 +147,20 @@ export default function SettingsPage() {
         Your profile and password. Role and verified status are managed by
         an admin.
       </p>
+      {/* UIR16: settings is one long page (Patreon/Ko-fi use tabs);
+          on-this-page anchors give the same jump-to-section path. */}
+      <nav className="mt-5 flex flex-wrap gap-2" aria-label="On this page">
+        {[
+          ["#profile", "Profile"], ["#email", "Email"],
+          ["#password", "Password"], ["#your-data", "Your data"],
+          ["#delete-account", "Delete account"],
+        ].map(([href, label]) => (
+          <a key={href} href={href}
+            className="inline-flex min-h-11 items-center rounded-full border border-line bg-card px-4 py-2 text-sm font-bold text-heading">
+            {label}
+          </a>
+        ))}
+      </nav>
       {mode === "demo" && (
         <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
           Demo mode: this is a local demo account. Name and password changes
@@ -160,8 +174,8 @@ export default function SettingsPage() {
         <p role="alert" className="mt-5 rounded-xl bg-red-50 px-4 py-3 font-medium text-red-700">{error}</p>
       )}
 
-      <section className="mt-6 rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6"
-        aria-label="Profile">
+      <section className="mt-6 scroll-mt-24 rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6"
+        id="profile" aria-label="Profile">
         <h2 className="text-xl font-bold text-heading">Profile</h2>
         <dl className="mt-3 space-y-1 text-sm text-muted">
           <div className="flex flex-wrap gap-2">
@@ -195,8 +209,8 @@ export default function SettingsPage() {
         </form>
       </section>
 
-      <section className="mt-6 rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6"
-        aria-label="Email">
+      <section className="mt-6 scroll-mt-24 rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6"
+        id="email" aria-label="Email">
         <h2 className="text-xl font-bold text-heading">Change email</h2>
         <p className="mt-1 text-sm text-muted">
           {mode === "demo"
@@ -229,8 +243,8 @@ export default function SettingsPage() {
         </form>
       </section>
 
-      <section className="mt-6 rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6"
-        aria-label="Password">
+      <section className="mt-6 scroll-mt-24 rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6"
+        id="password" aria-label="Password">
         <h2 className="text-xl font-bold text-heading">Change password</h2>
         <p className="mt-1 text-sm text-muted">
           {mode === "demo"
@@ -269,8 +283,8 @@ export default function SettingsPage() {
         </form>
       </section>
 
-      <section className="mt-6 rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6"
-        aria-label="Your data">
+      <section className="mt-6 scroll-mt-24 rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6"
+        id="your-data" aria-label="Your data">
         <h2 className="text-xl font-bold text-heading">Your data</h2>
         <p className="mt-1 text-sm text-muted">
           Download everything stored about you — profile, campaigns,
@@ -285,8 +299,8 @@ export default function SettingsPage() {
         </button>
       </section>
 
-      <section className="mt-6 rounded-2xl border border-red-200 bg-card p-5 shadow-sm sm:p-6"
-        aria-label="Delete account">
+      <section className="mt-6 scroll-mt-24 rounded-2xl border border-red-200 bg-card p-5 shadow-sm sm:p-6"
+        id="delete-account" aria-label="Delete account">
         <h2 className="text-xl font-bold text-red-700">Delete my account</h2>
         <p className="mt-1 text-sm text-muted">
           This cannot be undone. Your name becomes &ldquo;Deleted
